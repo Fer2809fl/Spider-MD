@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sync"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -32,6 +33,8 @@ const (
 
 type spiderBot struct {
 	client *whatsmeow.Client
+	connected chan struct{}
+	connectedOnce sync.Once
 }
 
 func main() {
@@ -67,7 +70,7 @@ func main() {
 	}
 
 	client := whatsmeow.NewClient(device, waLog.Stdout("SPIDER-WA", "WARN", true))
-	bot := &spiderBot{client: client}
+	bot := &spiderBot{client: client, connected: make(chan struct{}, 1)}
 	client.AddEventHandler(bot.handleEvent)
 
 	if err := bot.connect(ctx, mode, phone); err != nil {
@@ -156,7 +159,10 @@ func choosePairingMode() (pairingMode, string, error) {
 func (b *spiderBot) connect(ctx context.Context, mode pairingMode, phone string) error {
 	if b.client.Store.ID != nil {
 		fmt.Println(style.green + "[ SESSION ] Sesión guardada encontrada. Reconectando..." + style.reset)
-		return b.client.Connect()
+		if err := b.client.Connect(); err != nil {
+			return err
+		}
+		return b.waitConnected(ctx)
 	}
 
 	qrChan, err := b.client.GetQRChannel(ctx)
@@ -225,9 +231,34 @@ func (b *spiderBot) connect(ctx context.Context, mode pairingMode, phone string)
 	return nil
 }
 
+func (b *spiderBot) waitConnected(ctx context.Context) error {
+	waitCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	select {
+	case <-b.connected:
+		return nil
+	case <-waitCtx.Done():
+		return fmt.Errorf("WhatsApp no confirmó la conexión autenticada en 45 segundos: %w", waitCtx.Err())
+	}
+}
+
 func (b *spiderBot) handleEvent(raw any) {
-	if evt, ok := raw.(*events.Message); ok {
+	switch evt := raw.(type) {
+	case *events.Connected:
+		b.connectedOnce.Do(func() {
+			select {
+			case b.connected <- struct{}{}:
+			default:
+			}
+		})
+		fmt.Println(style.green + "[ SOCKET ] Conexión autenticada con WhatsApp." + style.reset)
+	case *events.Disconnected:
+		fmt.Println(style.yellow + "[ SOCKET ] WhatsApp cerró la conexión; esperando recuperación automática..." + style.reset)
+	case *events.KeepAliveTimeout:
+		fmt.Printf("%s[ SOCKET ] Tiempo de espera agotado (keepalive: %d).%s\\n", style.yellow, evt.ErrorCount, style.reset)
+	case *events.Message:
 		receivedAt := time.Now()
+		fmt.Printf("%s[ MESSAGE ] Mensaje entrante de %s en %s%s\\n", style.cyan, evt.Info.Sender.String(), evt.Info.Chat.String(), style.reset)
 		pingcmd.Handle(b.client, evt, receivedAt)
 	}
 }
