@@ -4,9 +4,6 @@ storage/
 *.db-shm
 *.db-wal
 
-# Local configuration and secrets
-.env
-config.yaml
 
 # Build outputs
 Spider-MD
