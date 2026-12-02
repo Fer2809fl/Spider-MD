@@ -199,10 +199,7 @@ func (b *spiderBot) connect(ctx context.Context, mode pairingMode, phone string)
 		case "code":
 			if mode == pairByQR {
 				fmt.Println()
-				if err := qrterminal.GenerateHalfBlock(item.Code, qrterminal.L, os.Stdout); err != nil {
-					fmt.Printf("%s[ QR ] No se pudo dibujar el QR: %v%s\n", style.red, err, style.reset)
-					fmt.Println("Código QR:", item.Code)
-				}
+				qrterminal.GenerateHalfBlock(item.Code, qrterminal.L, os.Stdout)
 				fmt.Println(style.dim + "WhatsApp > Dispositivos vinculados > Vincular un dispositivo" + style.reset)
 			}
 		case "success":
