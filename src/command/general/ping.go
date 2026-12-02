@@ -22,9 +22,14 @@ func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time)
 		body = strings.TrimSpace(evt.Message.GetExtendedTextMessage().GetText())
 	}
 
-	switch strings.ToLower(body) {
-	case "!ping", ".ping", "ping":
-	default:
+	command := strings.ToLower(body)
+	if len(command) > 0 {
+		switch command[0] {
+		case '!', '#', '.', '/':
+			command = strings.TrimSpace(command[1:])
+		}
+	}
+	if command != "ping" {
 		return false
 	}
 
@@ -51,15 +56,23 @@ func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if _, err := client.SendMessage(ctx, evt.Info.Chat, &waProto.Message{
-		Conversation: &reply,
-	}); err != nil {
+	message := &waProto.Message{
+		ExtendedTextMessage: &waProto.ExtendedTextMessage{
+			Text: &reply,
+			ContextInfo: &waProto.ContextInfo{
+				StanzaID:    &evt.Info.ID,
+				Participant: stringPointer(evt.Info.Sender.String()),
+				RemoteJID:   stringPointer(evt.Info.Chat.String()),
+			},
+		},
+	}
+	if _, err := client.SendMessage(ctx, evt.Info.Chat, message); err != nil {
 		fmt.Printf("[ SPIDER-MD / PING ] No se pudo responder: %v\n", err)
 	}
 	return true
 }
 
-func formatLatency(d time.Duration) string {
+func stringPointer(value string) *string {\n\treturn &value\n}\n\nfunc formatLatency(d time.Duration) string {
 	if d < time.Millisecond {
 		return fmt.Sprintf("%d µs", d.Microseconds())
 	}
