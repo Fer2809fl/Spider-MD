@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/mdp/qrterminal/v3"
@@ -18,8 +17,7 @@ import (
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
-	waProto "go.mau.fi/whatsmeow/proto/waE2E"
-	"google.golang.org/protobuf/proto"
+	pingcmd "github.com/Fer2809fl/Spider-MD/src/command/general"
 )
 
 type pairingMode int
@@ -230,58 +228,9 @@ func (b *spiderBot) connect(ctx context.Context, mode pairingMode, phone string)
 }
 
 func (b *spiderBot) handleEvent(raw any) {
-	switch evt := raw.(type) {
-	case *events.Message:
-		receivedAt := time.Now()
-		if evt.Info.IsFromMe {
-			return
-		}
-
-		body := strings.TrimSpace(evt.Message.GetConversation())
-		if body == "" && evt.Message.GetExtendedTextMessage() != nil {
-			body = strings.TrimSpace(evt.Message.GetExtendedTextMessage().GetText())
-		}
-		command := strings.ToLower(body)
-		if command != "!ping" && command != ".ping" && command != "ping" {
-			return
-		}
-
-		messageAge := time.Duration(0)
-		if !evt.Info.Timestamp.IsZero() {
-			messageAge = time.Since(evt.Info.Timestamp)
-			if messageAge < 0 {
-				messageAge = 0
-			}
-		}
-
-		// Processing is measured from event dispatch to response construction.
-		// Message age is measured from WhatsApp's message timestamp to handling.
-		processing := time.Since(receivedAt)
-		reply := fmt.Sprintf(
-			"╭─「 SPIDER-MD / PING 」\n"+
-				"│ BOT PING     : %s\n"+
-				"│ PROCESS      : %s\n"+
-				"│ STATUS       : ONLINE\n"+
-				"╰────────────────────",
-			formatLatency(messageAge),
-			formatLatency(processing),
-		)
-
-		sendCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		if _, err := b.client.SendMessage(sendCtx, evt.Info.Chat, &waProto.Message{
-			Conversation: proto.String(reply),
-		}); err != nil {
-			fmt.Printf("%s[ PING ] No se pudo responder: %v%s\n", style.red, err, style.reset)
-		}
+	if evt, ok := raw.(*events.Message); ok {
+		pingcmd.Handle(b.client, evt)
 	}
-}
-
-func formatLatency(d time.Duration) string {
-	if d < time.Millisecond {
-		return fmt.Sprintf("%d µs", d.Microseconds())
-	}
-	return fmt.Sprintf("%.2f ms", float64(d.Microseconds())/1000)
 }
 
 func printConnected(client *whatsmeow.Client) {
