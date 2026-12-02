@@ -12,7 +12,7 @@ import (
 )
 
 // Handle procesa el comando ping y responde en el chat donde fue recibido.
-func Handle(client *whatsmeow.Client, evt *events.Message) bool {
+func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time) bool {
 	if evt == nil || evt.Message == nil || evt.Info.IsFromMe {
 		return false
 	}
@@ -38,7 +38,7 @@ func Handle(client *whatsmeow.Client, evt *events.Message) bool {
 	}
 
 	// Tiempo de procesamiento desde que este handler recibió el evento.
-	processing := time.Since(time.Now())
+	processing := time.Since(receivedAt)
 	reply := fmt.Sprintf(
 		"╭─「 SPIDER-MD / PING 」\n"+
 			"│ MESSAGE AGE : %s\n"+
