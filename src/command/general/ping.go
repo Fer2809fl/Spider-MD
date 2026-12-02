@@ -72,7 +72,11 @@ func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time)
 	return true
 }
 
-func stringPointer(value string) *string {\n\treturn &value\n}\n\nfunc formatLatency(d time.Duration) string {
+func stringPointer(value string) *string {
+	return &value
+}
+
+func formatLatency(d time.Duration) string {
 	if d < time.Millisecond {
 		return fmt.Sprintf("%d µs", d.Microseconds())
 	}
