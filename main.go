@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"time"
 	"syscall"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -229,7 +230,8 @@ func (b *spiderBot) connect(ctx context.Context, mode pairingMode, phone string)
 
 func (b *spiderBot) handleEvent(raw any) {
 	if evt, ok := raw.(*events.Message); ok {
-		pingcmd.Handle(b.client, evt)
+		receivedAt := time.Now()
+		pingcmd.Handle(b.client, evt, receivedAt)
 	}
 }
 
