@@ -32,8 +32,9 @@ const (
 )
 
 type spiderBot struct {
-	client *whatsmeow.Client
-	connected chan struct{}
+	client      *whatsmeow.Client
+	connected   chan struct{}
+	loggedOut   chan struct{}
 	connectedOnce sync.Once
 }
 
@@ -42,11 +43,6 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-
-	mode, phone, err := choosePairingMode()
-	if err != nil {
-		fatal("No se pudo seleccionar la vinculación: %v", err)
-	}
 
 	if err := os.MkdirAll("storage", 0o700); err != nil {
 		fatal("No se pudo crear storage: %v", err)
@@ -69,8 +65,22 @@ func main() {
 		fatal("No se pudo cargar el dispositivo: %v", err)
 	}
 
+	mode, phone := pairByQR, ""
+	if device.ID == nil {
+		mode, phone, err = choosePairingMode()
+		if err != nil {
+			fatal("No se pudo seleccionar la vinculación: %v", err)
+		}
+	} else {
+		fmt.Println(style.green + "[ SESSION ] Sesión guardada encontrada. Se reconectará automáticamente." + style.reset)
+	}
+
 	client := whatsmeow.NewClient(device, waLog.Stdout("SPIDER-WA", "WARN", true))
-	bot := &spiderBot{client: client, connected: make(chan struct{}, 1)}
+	bot := &spiderBot{
+		client:    client,
+		connected: make(chan struct{}, 1),
+		loggedOut: make(chan struct{}, 1),
+	}
 	client.AddEventHandler(bot.handleEvent)
 
 	if err := bot.connect(ctx, mode, phone); err != nil {
@@ -78,10 +88,15 @@ func main() {
 	}
 
 	printConnected(client)
-	<-ctx.Done()
-
-	fmt.Println()
-	fmt.Println(style.dim + "[ SPIDER ] Cerrando conexión de forma segura..." + style.reset)
+	select {
+	case <-ctx.Done():
+		fmt.Println()
+		fmt.Println(style.dim + "[ SPIDER ] Cerrando conexión; la sesión se conservará." + style.reset)
+	case <-bot.loggedOut:
+		fmt.Println()
+		fmt.Println(style.red + "[ SESSION ] La cuenta desvinculó Spider-MD desde WhatsApp." + style.reset)
+		fmt.Println(style.yellow + "[ SESSION ] La sesión local fue invalidada. Al iniciar de nuevo podrás vincularlo otra vez." + style.reset)
+	}
 	client.Disconnect()
 }
 
@@ -158,7 +173,7 @@ func choosePairingMode() (pairingMode, string, error) {
 
 func (b *spiderBot) connect(ctx context.Context, mode pairingMode, phone string) error {
 	if b.client.Store.ID != nil {
-		fmt.Println(style.green + "[ SESSION ] Sesión guardada encontrada. Reconectando..." + style.reset)
+		fmt.Println(style.green + "[ SESSION ] Reconectando con la sesión guardada..." + style.reset)
 		if err := b.client.Connect(); err != nil {
 			return err
 		}
@@ -254,6 +269,12 @@ func (b *spiderBot) handleEvent(raw any) {
 		fmt.Println(style.green + "[ SOCKET ] Conexión autenticada con WhatsApp." + style.reset)
 	case *events.Disconnected:
 		fmt.Println(style.yellow + "[ SOCKET ] WhatsApp cerró la conexión; esperando recuperación automática..." + style.reset)
+	case *events.LoggedOut:
+		fmt.Println(style.red + "[ SESSION ] WhatsApp informó que este dispositivo fue desvinculado." + style.reset)
+		select {
+		case b.loggedOut <- struct{}{}:
+		default:
+		}
 	case *events.KeepAliveTimeout:
 		fmt.Printf("%s[ SOCKET ] Tiempo de espera agotado (keepalive: %d).%s\n", style.yellow, evt.ErrorCount, style.reset)
 	case *events.Message:
