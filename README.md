@@ -19,7 +19,7 @@
 
 </div>
 
-Spider-MD es una base pequeña para comenzar un bot de WhatsApp usando [whatsmeow](https://github.com/tulir/whatsmeow). Incluye conexión multi-dispositivo, vinculación por QR o código numérico, persistencia local de sesión y el comando `!ping`.
+Spider-MD es una base pequeña para comenzar un bot de WhatsApp usando [whatsmeow](https://github.com/tulir/whatsmeow). Incluye conexión multi-dispositivo, vinculación por QR o código numérico, persistencia local de sesión, configuración centralizada y el comando `!ping`.
 
 ## Requisitos
 
@@ -60,25 +60,22 @@ La sesión queda guardada en `storage/spider.db`. En los siguientes arranques se
 
 El ping no es un valor aleatorio: `BOT PROCESS` mide el tiempo real transcurrido desde que el evento entra al handler hasta que se construye la respuesta. `MESSAGE AGE` mide el tiempo desde la marca de tiempo del mensaje hasta su procesamiento. Son métricas distintas y se muestran por separado.
 
-## Configuración opcional
+## Configuración
 
-La única variable opcional es:
-
-- `SPIDER_DB_PATH`: ubicación de la base SQLite de sesión. Por defecto `storage/spider.db`.
-
-Consulta `.env.example` para ver el formato. El programa no carga automáticamente archivos `.env`; puedes exportar la variable desde tu terminal.
+Edita `config/config.go` para cambiar el nombre del bot, propietario, número del propietario, nombre del estudio y ubicación de la base de sesión.
 
 ## Estructura
 
 ```text
 Spider-MD/
 ├── main.go
+├── config/
+│   └── config.go
 ├── src/
 │   └── command/
 │       └── general/
 │           └── ping.go
 ├── go.mod
-├── .env.example
 ├── .gitignore
 └── README.md
 ```
