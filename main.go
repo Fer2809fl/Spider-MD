@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mattn/go-sqlite3"
+	_ "github.com/mattn/go-sqlite3"
 	"github.com/mdp/qrterminal/v3"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store/sqlstore"
@@ -30,8 +30,7 @@ const (
 )
 
 type spiderBot struct {
-	client    *whatsmeow.Client
-	container *sqlstore.Container
+	client *whatsmeow.Client
 }
 
 func main() {
@@ -70,7 +69,7 @@ func main() {
 	}
 
 	client := whatsmeow.NewClient(device, waLog.Stdout("SPIDER-WA", "WARN", true))
-	bot := &spiderBot{client: client, container: container}
+	bot := &spiderBot{client: client}
 	client.AddEventHandler(bot.handleEvent)
 
 	if err := bot.connect(ctx, mode, phone); err != nil {
@@ -230,6 +229,7 @@ func (b *spiderBot) connect(ctx context.Context, mode pairingMode, phone string)
 func (b *spiderBot) handleEvent(raw any) {
 	switch evt := raw.(type) {
 	case *events.Message:
+		receivedAt := time.Now()
 		if evt.Info.IsFromMe {
 			return
 		}
@@ -243,7 +243,6 @@ func (b *spiderBot) handleEvent(raw any) {
 			return
 		}
 
-		receivedAt := time.Now()
 		messageAge := time.Duration(0)
 		if !evt.Info.Timestamp.IsZero() {
 			messageAge = time.Since(evt.Info.Timestamp)
@@ -257,12 +256,12 @@ func (b *spiderBot) handleEvent(raw any) {
 		processing := time.Since(receivedAt)
 		reply := fmt.Sprintf(
 			"╭─「 SPIDER-MD / PING 」\n"+
-				"│ BOT PROCESS  : %s\n"+
-				"│ MESSAGE AGE  : %s\n"+
+				"│ BOT PING     : %s\n"+
+				"│ PROCESS      : %s\n"+
 				"│ STATUS       : ONLINE\n"+
 				"╰────────────────────",
-			formatLatency(processing),
 			formatLatency(messageAge),
+			formatLatency(processing),
 		)
 
 		sendCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -300,5 +299,3 @@ func fatal(format string, args ...any) {
 	os.Exit(1)
 }
 
-// Keep the SQLite driver linked so whatsmeow's sqlstore can open sqlite3 sessions.
-var _ = sqlite3.SQLiteDriver{}
