@@ -18,6 +18,7 @@ import (
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
+	"github.com/Fer2809fl/Spider-MD/config"
 	pingcmd "github.com/Fer2809fl/Spider-MD/src/command/general"
 )
 
@@ -47,10 +48,7 @@ func main() {
 		fatal("No se pudo crear storage: %v", err)
 	}
 
-	dbPath := strings.TrimSpace(os.Getenv("SPIDER_DB_PATH"))
-	if dbPath == "" {
-		dbPath = filepath.Join("storage", "spider.db")
-	}
+	dbPath := filepath.Clean(config.DatabasePath)
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil && filepath.Dir(dbPath) != "." {
 		fatal("No se pudo crear la carpeta de la sesión: %v", err)
 	}
@@ -106,12 +104,14 @@ func printBanner() {
 	fmt.Println("            .       /  |  \\       .")
 	fmt.Println(style.cyan + "        .       \\   /   \\   /       .")
 	fmt.Println("     .       ----\\ /-----\\ /----       .")
-	fmt.Println(style.magenta + "   .  ----------- SPIDER-MD -----------  .")
+	fmt.Println(style.magenta + "   .  ----------- " + config.BotName + " -----------  .")
 	fmt.Println(style.cyan + "     .       ----/ \\-----/ \\----       .")
 	fmt.Println("        .       /   \\   /   \\       .")
 	fmt.Println(style.purple + "            .       \\  |  /       .")
 	fmt.Println("                 .  .  .  .  .  .")
 	fmt.Println(style.reset)
+	fmt.Println(style.white + "                 by " + config.OwnerName + style.reset)
+	fmt.Println(style.dim + "                    " + config.StudioName + style.reset)
 	fmt.Println()
 }
 
@@ -153,7 +153,6 @@ func choosePairingMode() (pairingMode, string, error) {
 }
 
 func (b *spiderBot) connect(ctx context.Context, mode pairingMode, phone string) error {
-	// An existing linked device is reused; the QR/code menu is only needed once.
 	if b.client.Store.ID != nil {
 		fmt.Println(style.green + "[ SESSION ] Sesión guardada encontrada. Reconectando..." + style.reset)
 		return b.client.Connect()
