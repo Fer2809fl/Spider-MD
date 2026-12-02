@@ -85,31 +85,43 @@ func main() {
 }
 
 type terminalStyle struct {
-	red, cyan, white, dim, green, reset string
+	red, cyan, white, dim, green, magenta, purple, yellow, blue, reset string
 }
 
 var style = terminalStyle{
-	red:   "\033[38;5;196m",
-	cyan:  "\033[38;5;45m",
-	white: "\033[97m",
-	dim:   "\033[38;5;245m",
-	green: "\033[38;5;82m",
-	reset: "\033[0m",
+	red:     "\\033[38;5;196m",
+	cyan:    "\\033[38;5;51m",
+	white:   "\\033[38;5;255m",
+	dim:     "\\033[38;5;244m",
+	green:   "\\033[38;5;82m",
+	magenta: "\\033[38;5;201m",
+	purple:  "\\033[38;5;141m",
+	yellow:  "\\033[38;5;220m",
+	blue:    "\\033[38;5;39m",
+	reset:   "\\033[0m",
 }
 
 func printBanner() {
 	fmt.Println()
+	fmt.Println(style.purple + "  ⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿" + style.reset)
+	fmt.Println(style.cyan + "  ⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿" + style.reset)
+	fmt.Println()
+	fmt.Println(style.blue + "             .  .  .  .  .  .  .")
+	fmt.Println("          .  .  .  .  .  .  .  .  .")
 	fmt.Println(style.cyan + "       .----.                 .----.")
 	fmt.Println("      / .--. \\_______________/ .--. \\")
 	fmt.Println("     / /    \\  .-----------.  /    \\ \\")
-	fmt.Println("    / /      \\ |  SPIDER   | /      \\ \\")
-	fmt.Println("   /_/________\\|____MD_____ |/________\\_\\")
-	fmt.Println("        \\       /  /   \\  \\       /")
+	fmt.Println(style.magenta + "    / /      \\ |  SPIDER   | /      \\ \\")
+	fmt.Println(style.purple + "   /_/________\\|____MD_____ |/________\\_\\")
+	fmt.Println(style.cyan + "        \\       /  /   \\  \\       /")
 	fmt.Println("         \\_____/__/     \\__\\_____/")
+	fmt.Println(style.blue + "          .  .  .  .  .  .  .  .")
+	fmt.Println("             .  .  .  .  .  .")
 	fmt.Println(style.reset)
-	fmt.Println(style.red + "             S P I D E R - M D" + style.reset)
-	fmt.Println(style.dim + "       GO WHATSAPP AUTOMATION CORE" + style.reset)
-	fmt.Println(style.cyan + "  ─────────────────────────────────────────" + style.reset)
+	fmt.Println(style.red + "       S" + style.yellow + "P" + style.green + "I" + style.cyan + "D" + style.blue + "E" + style.magenta + "R" + style.white + "  " + style.purple + "M" + style.cyan + "D" + style.reset)
+	fmt.Println(style.white + "       W H A T S A P P   A U T O M A T I O N" + style.reset)
+	fmt.Println(style.dim + "       ──┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄──" + style.reset)
+	fmt.Println(style.magenta + "  ⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿" + style.reset)
 	fmt.Println()
 }
 
