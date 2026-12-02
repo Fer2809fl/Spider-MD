@@ -89,16 +89,16 @@ type terminalStyle struct {
 }
 
 var style = terminalStyle{
-	red:     "\\033[38;5;196m",
-	cyan:    "\\033[38;5;51m",
-	white:   "\\033[38;5;255m",
-	dim:     "\\033[38;5;244m",
-	green:   "\\033[38;5;82m",
-	magenta: "\\033[38;5;201m",
-	purple:  "\\033[38;5;141m",
-	yellow:  "\\033[38;5;220m",
-	blue:    "\\033[38;5;39m",
-	reset:   "\\033[0m",
+	red:     "\033[38;5;196m",
+	cyan:    "\033[38;5;51m",
+	white:   "\033[38;5;255m",
+	dim:     "\033[38;5;244m",
+	green:   "\033[38;5;82m",
+	magenta: "\033[38;5;201m",
+	purple:  "\033[38;5;141m",
+	yellow:  "\033[38;5;220m",
+	blue:    "\033[38;5;39m",
+	reset:   "\033[0m",
 }
 
 func printBanner() {
