@@ -209,8 +209,8 @@ func (b *spiderBot) connect(ctx context.Context, mode pairingMode, phone string)
 				fmt.Println(style.dim + "WhatsApp > Dispositivos vinculados > Vincular un dispositivo" + style.reset)
 			}
 		case "success":
-			fmt.Println(style.green + "\n[ LINK ] WhatsApp vinculado correctamente." + style.reset)
-			return nil
+			fmt.Println(style.green + "\n[ LINK ] Vinculación completada. Esperando conexión autenticada..." + style.reset)
+			return b.waitConnected(ctx)
 		case "timeout":
 			return errors.New("el código QR expiró; reinicia Spider-MD para generar otro")
 		case "error":
@@ -255,10 +255,10 @@ func (b *spiderBot) handleEvent(raw any) {
 	case *events.Disconnected:
 		fmt.Println(style.yellow + "[ SOCKET ] WhatsApp cerró la conexión; esperando recuperación automática..." + style.reset)
 	case *events.KeepAliveTimeout:
-		fmt.Printf("%s[ SOCKET ] Tiempo de espera agotado (keepalive: %d).%s\\n", style.yellow, evt.ErrorCount, style.reset)
+		fmt.Printf("%s[ SOCKET ] Tiempo de espera agotado (keepalive: %d).%s\n", style.yellow, evt.ErrorCount, style.reset)
 	case *events.Message:
 		receivedAt := time.Now()
-		fmt.Printf("%s[ MESSAGE ] Mensaje entrante de %s en %s%s\\n", style.cyan, evt.Info.Sender.String(), evt.Info.Chat.String(), style.reset)
+		fmt.Printf("%s[ MESSAGE ] Mensaje entrante de %s en %s%s\n", style.cyan, evt.Info.Sender.String(), evt.Info.Chat.String(), style.reset)
 		pingcmd.Handle(b.client, evt, receivedAt)
 	}
 }
