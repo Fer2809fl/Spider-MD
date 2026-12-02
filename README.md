@@ -56,7 +56,7 @@ La sesión queda guardada en `storage/spider.db`. En los siguientes arranques se
 
 | Comando | Descripción |
 |---|---|
-| `!ping`, `.ping`, `ping` | Muestra latencia de procesamiento del bot y antigüedad del mensaje desde su timestamp de WhatsApp. |
+| `!ping`, `.ping`, `ping` | Muestra la antigüedad del mensaje y el tiempo de procesamiento. La implementación está separada en `src/command/general/ping.go`. |
 
 El ping no es un valor aleatorio: `BOT PROCESS` mide el tiempo real transcurrido desde que el evento entra al handler hasta que se construye la respuesta. `MESSAGE AGE` mide el tiempo desde la marca de tiempo del mensaje hasta su procesamiento. Son métricas distintas y se muestran por separado.
 
@@ -73,6 +73,10 @@ Consulta `.env.example` para ver el formato. El programa no carga automáticamen
 ```text
 Spider-MD/
 ├── main.go
+├── src/
+│   └── command/
+│       └── general/
+│           └── ping.go
 ├── go.mod
 ├── .env.example
 ├── .gitignore
