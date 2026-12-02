@@ -1,0 +1,19 @@
+# Local WhatsApp session and runtime files
+storage/
+*.db
+*.db-shm
+*.db-wal
+
+# Local configuration and secrets
+.env
+config.yaml
+
+# Build outputs
+Spider-MD
+spider-md
+bin/
+dist/
+
+# Go
+*.test
+coverage.out
