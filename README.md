@@ -19,7 +19,7 @@
 
 </div>
 
-Spider-MD es una base pequeña para comenzar un bot de WhatsApp usando [whatsmeow](https://github.com/tulir/whatsmeow). Incluye conexión multi-dispositivo, vinculación por QR o código numérico, persistencia local de sesión, configuración centralizada y el comando `!ping`.
+Spider-MD es una base pequeña para comenzar un bot de WhatsApp usando [whatsmeow](https://github.com/tulir/whatsmeow). Incluye conexión multi-dispositivo, vinculación por QR o código numérico, persistencia local de sesión, configuración centralizada y un menú dinámico que obtiene los comandos registrados.
 
 ## Requisitos
 
@@ -52,11 +52,14 @@ Al iniciar, el terminal muestra dos métodos:
 
 La sesión queda guardada en `storage/spider.db`. En los siguientes arranques se reutiliza automáticamente y no solicita volver a vincular, salvo que cierres la sesión desde WhatsApp o elimines la base local.
 
-## Comando disponible
+## Comandos disponibles
 
 | Comando | Descripción |
 |---|---|
-| `!ping`, `.ping`, `ping` | Muestra la antigüedad del mensaje y el tiempo de procesamiento. La implementación está separada en `src/command/general/ping.go`. |
+| `!menu`, `#menu`, `.menu`, `/menu` | Lista automáticamente todos los comandos registrados. |
+| `!ping`, `#ping`, `.ping`, `/ping` | Muestra la antigüedad del mensaje y el tiempo de procesamiento. |
+
+El menú se genera desde el registro central de comandos. Para que un comando nuevo aparezca automáticamente, debe registrarse con `Register(nombre, descripción, handler)` dentro del paquete `src/command/general`.
 
 El ping no es un valor aleatorio: `BOT PROCESS` mide el tiempo real transcurrido desde que el evento entra al handler hasta que se construye la respuesta. `MESSAGE AGE` mide el tiempo desde la marca de tiempo del mensaje hasta su procesamiento. Son métricas distintas y se muestran por separado.
 
