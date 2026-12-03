@@ -11,7 +11,6 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 )
 
-// Handle procesa el comando ping y responde en el chat donde fue recibido.
 func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time) bool {
 	if evt == nil || evt.Message == nil || evt.Info.IsFromMe {
 		return false
@@ -33,7 +32,6 @@ func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time)
 		return false
 	}
 
-	// Edad del mensaje según el timestamp proporcionado por WhatsApp.
 	messageAge := time.Duration(0)
 	if !evt.Info.Timestamp.IsZero() {
 		messageAge = time.Since(evt.Info.Timestamp)
@@ -42,7 +40,6 @@ func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time)
 		}
 	}
 
-	// Tiempo de procesamiento desde que este handler recibió el evento.
 	processing := time.Since(receivedAt)
 	reply := fmt.Sprintf(
 		"╭─「 SPIDER-MD / PING 」\n"+
