@@ -3,6 +3,7 @@ package general
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -10,6 +11,24 @@ import (
 	waProto "go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types/events"
 )
+
+type CommandHandler func(*whatsmeow.Client, *events.Message, time.Time) bool
+
+var commandHandlers = map[string]CommandHandler{}
+
+func Register(name string, description string, handler CommandHandler) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "" || handler == nil {
+		return
+	}
+	commandHandlers[name] = handler
+	registerCommandInfo(name, description)
+}
+
+func init() {
+	Register("ping", "Muestra la latencia y el estado del bot.", handlePing)
+	Register("menu", "Muestra automáticamente todos los comandos disponibles.", handleMenu)
+}
 
 func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time) bool {
 	if evt == nil || evt.Message == nil || evt.Info.IsFromMe {
@@ -28,10 +47,18 @@ func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time)
 			command = strings.TrimSpace(command[1:])
 		}
 	}
-	if command != "ping" {
+	fields := strings.Fields(command)
+	if len(fields) == 0 {
 		return false
 	}
+	handler := commandHandlers[fields[0]]
+	if handler == nil {
+		return false
+	}
+	return handler(client, evt, receivedAt)
+}
 
+func handlePing(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time) bool {
 	messageAge := time.Duration(0)
 	if !evt.Info.Timestamp.IsZero() {
 		messageAge = time.Since(evt.Info.Timestamp)
@@ -50,7 +77,27 @@ func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time)
 		formatLatency(messageAge),
 		formatLatency(processing),
 	)
+	return sendReply(client, evt, reply)
+}
 
+func handleMenu(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time) bool {
+	commands := listCommandInfo()
+	sort.Slice(commands, func(i, j int) bool {
+		return commands[i].Name < commands[j].Name
+	})
+
+	var builder strings.Builder
+	builder.WriteString("╭─「 SPIDER-MD / MENU 」\n")
+	builder.WriteString("│ COMANDOS DISPONIBLES\n")
+	for _, command := range commands {
+		fmt.Fprintf(&builder, "│\n│ • %s\n│   %s\n", command.Name, command.Description)
+	}
+	builder.WriteString("│\n│ PREFIJOS: !  #  .  /\n")
+	builder.WriteString("╰────────────────────")
+	return sendReply(client, evt, builder.String())
+}
+
+func sendReply(client *whatsmeow.Client, evt *events.Message, reply string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	message := &waProto.Message{
@@ -64,7 +111,8 @@ func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time)
 		},
 	}
 	if _, err := client.SendMessage(ctx, evt.Info.Chat, message); err != nil {
-		fmt.Printf("[ SPIDER-MD / PING ] No se pudo responder: %v\n", err)
+		fmt.Printf("[ SPIDER-MD ] No se pudo responder: %v\n", err)
+		return false
 	}
 	return true
 }
