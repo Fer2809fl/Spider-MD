@@ -23,7 +23,7 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 	aliases:=map[string]string{"bal":"balance","wallet":"balance","dinero":"balance","bank":"banco","depositar":"deposit","retirar":"withdraw","pay":"pay","transferir":"pay","pt":"pt","historial":"historial","préstamo":"prestamo","loan":"prestamo","prestamos":"prestamo","daily":"daily","work":"work","trabajar":"work","beg":"beg","mendigar":"beg","crime":"crime","slut":"slut","robar":"rob","rob":"rob","hunt":"hunt","cazar":"hunt","mine":"minar","minar":"minar","pescar":"pescar","fish":"pescar","dig":"dig","excavar":"dig","talar":"talar","explorar":"explorar","allw":"allw","workall":"allw","slots":"slots","coinflip":"coinflip","dice":"dice","shop":"shop","tienda":"shop","buy":"buy","comprar":"buy","sell":"sell","vender":"sell","inv":"mochila","mochila":"mochila","perfil":"perfil","top":"top","baltop":"baltop","achievements":"achievements","logros":"achievements","missions":"missions","misiones":"missions","streak":"streak","coleccion":"coleccion","setbio":"setbio","setedad":"setedad","setcumple":"setcumple","setfoto":"setfoto","titulos":"titulos","unlock":"unlocks","unlocks":"unlocks","use":"use","usar":"use","masmorra":"masmorra"}
 	if forced != "" { cmd = forced } else if v,ok:=aliases[cmd];ok{cmd=v}else{return false}
 	if cmd == "pt" { return engine.paymentPreview(c, ev) }
-	if cmd == "historial" { return engine.history(c, ev, jid, at) }
+	if cmd == "historial" { return engine.historyCard(c, ev, jid, at) }
 	u,err:=engine.user(jid);if err!=nil{return reply(c,ev,"「❌」 No pude cargar tu perfil económico.")}
 	switch cmd {
 	case "balance":
