@@ -26,7 +26,9 @@ type groupProtection struct { Kick, Warn, Del bool }
 func (p groupProtection) enabled() bool { return p.Kick || p.Warn || p.Del }
 
 type groupPolicy struct {
-	AdminOnly, NoPrefix, AntiStatus, WelcomeOn, ByeOn, AutoApprove, AntiBots bool
+	AdminOnly, NoPrefix, AntiStatus, WelcomeOn, ByeOn, AutoApprove, AntiBots, AntiSubbots bool
+	Couples []groupCouple
+	Proposals []groupProposal
 	Prefixes, Blocked, Muted []string
 	Welcome, Bye string
 	Link, WhatsApp, Spam groupProtection
@@ -95,6 +97,7 @@ func init() {
 		{"bye","Configura despedidas.","despedida",true,false},
 		{"autosoli","Acepta solicitudes de ingreso automáticamente.","autoadmitir autoaceptar",true,true},
 		{"antibots","Modera cuentas identificadas como bots por WhatsApp.","anti-bots",true,true},
+		{"antisupbots","Retira subbots oficiales redundantes.","antisupbot anti-supbots",true,true},
 	} {
 		s := spec
 		h := func(c *whatsmeow.Client, e *events.Message, _ time.Time) bool { return handlePolicyCommand(c,e,s) }
@@ -156,6 +159,9 @@ func handlePolicyCommand(c *whatsmeow.Client,e *events.Message,s groupCommand) b
 	arg := ""; if len(fields)>0 { arg=strings.ToLower(fields[0]) }
 	var edit func(*groupPolicy)
 	switch s.name {
+	case "antisupbots":
+		if arg==""{arg="on"}
+		if enabled,ok:=groupToggle(arg);ok{if enabled{ids,err:=officialBots();if err!=nil||len(ids)==0{return reply("El operador debe configurar primero el registro de subbots oficiales.")}};edit=func(p *groupPolicy){p.AntiSubbots=enabled}}else if arg!="status"{return reply("Uso: !antisupbots on|off|status")}
 	case "antibots":
 		if arg=="" {arg="on"}
 		if enabled,ok:=groupToggle(arg);ok{edit=func(p *groupPolicy){p.AntiBots=enabled}}else if arg!="status"{return reply("Uso: !antibots on|off|status")}
@@ -207,6 +213,7 @@ func handlePolicyCommand(c *whatsmeow.Client,e *events.Message,s groupCommand) b
 	case "sinprefijo":return reply("Sin prefijo: "+groupState(p.NoPrefix))
 	case "anti-estado":return reply("Anti estados: "+groupState(p.AntiStatus))
 	case "autosoli":return reply("Aceptación automática: "+groupState(p.AutoApprove))
+	case "antisupbots":return reply("Anti subbots: "+groupState(p.AntiSubbots))
 	case "antibots":return reply("Anti bots: "+groupState(p.AntiBots)+" (solo identidades de bot reconocidas por WhatsApp)")
 	case "setprefix":return reply("Prefijos adicionales: "+strings.Join(p.Prefixes," "))
 	case "mute","unmute":return reply("Configuración de silencio guardada.")
@@ -263,8 +270,10 @@ func GroupGate(c *whatsmeow.Client,e *events.Message) bool {
 	if err!=nil||info==nil{return restricted||muted}
 	if groupHasAdmin(info,e.Info.Sender,e.Info.SenderAlt){return false}
 	if botSignal {
+		official,registryErr:=officialBots()
+		if registryErr!=nil{botSignal=false}
 		for _, member:=range info.Participants {
-			if groupParticipantMatches(member,e.Info.Sender,e.Info.SenderAlt)&&!groupIsAdmin(member)&&!groupParticipantMatches(member,c.Store.GetJID(),c.Store.GetLID()) {
+			if botSignal&&groupParticipantMatches(member,e.Info.Sender,e.Info.SenderAlt)&&!groupIsAdmin(member)&&!groupParticipantMatches(member,c.Store.GetJID(),c.Store.GetLID())&&!groupParticipantMatches(member,official...) {
 				m.Del=true;m.Kick=true
 				break
 			}
@@ -312,9 +321,10 @@ func RunGroupApprovals(ctx context.Context,c *whatsmeow.Client) {
 		if err!=nil{continue}
 		for chat,p:=range data {
 			if ctx.Err()!=nil{return}
-			if !p.AutoApprove{continue}
+			if !p.AutoApprove&&!p.AntiSubbots{continue}
 			id,err:=types.ParseJID(chat);if err!=nil||id.Server!=types.GroupServer{continue}
-			approveGroupRequests(ctx,c,id)
+			if p.AutoApprove{approveGroupRequests(ctx,c,id)}
+			if p.AntiSubbots{enforceSubbots(ctx,c,id)}
 		}
 	}
 }
