@@ -239,7 +239,7 @@ func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u Use
 		}
 		if err == nil {
 			_, err = tx.Exec(`INSERT INTO economy_ledger(from_jid,to_jid,amount,kind,note,created_at) VALUES(?,?,?,?,?,?)`,
-				"SPIDER-MD", target, amount, "loan", "Préstamo de Spider-MD", now.Unix())
+				jid, target, amount, "loan_given", "Préstamo enviado por Spider-MD", now.Unix())
 		}
 		if err != nil {
 			_ = tx.Rollback()
