@@ -17,6 +17,7 @@ import (
 	"github.com/Fer2809fl/Spider-MD/config"
 	pingcmd "github.com/Fer2809fl/Spider-MD/src/command/general"
 	economiacmd "github.com/Fer2809fl/Spider-MD/src/command/economia"
+	desarrollocmd "github.com/Fer2809fl/Spider-MD/src/command/desarrollo"
 	"github.com/mdp/qrterminal/v3"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store/sqlstore"
@@ -72,6 +73,10 @@ func main() {
 			pingcmd.Register(name, economiacmd.DescriptionFor(name), pingcmd.CommandHandler(handler))
 		}
 	}
+
+	desarrollocmd.RegisterCommands(func(name, description, category string, handler func(*whatsmeow.Client, *events.Message, time.Time) bool) {
+		pingcmd.RegisterWithCategory(name, description, category, pingcmd.CommandHandler(handler))
+	})
 
 	device, err := container.GetFirstDevice(ctx)
 	if err != nil {
