@@ -94,3 +94,32 @@ Spider-MD/
 
 - [whatsmeow](https://github.com/tulir/whatsmeow) — conexión con WhatsApp.
 - [qrterminal](https://github.com/mdp/qrterminal) — renderizado QR en terminal.
+
+## Comandos de grupos (rama test)
+
+Los comandos se registran automáticamente en el menú. Se admiten los prefijos `!`, `#`, `.`, `/` y los adicionales definidos para el grupo.
+
+- Administración: open, close, link, resetlink, setname, setdesc, tempmsg.
+- Participantes: add, kick, kicknum, promote, demote, leave.
+- Consultas y menciones: admins, infogrupo, tagall, hidetag, sorteo, parejas.
+- Moderación: del, mute, unmute, antilink, antilinwat, antispam, antibots, antisupbots, anti-estado.
+- Configuración: adminmode, restringir, permitir, setprefix, sinprefijo, autosoli, welcome, bye.
+
+La configuración se guarda en `storage/group-settings.json`. Los comandos de administración requieren un prefijo explícito, aunque se habilite sinprefijo. Las protecciones automáticas están desactivadas por defecto.
+
+### Subbots oficiales
+
+El operador debe crear localmente `storage/official-subbots.json` como un arreglo JSON de JID completos de cuentas de bots oficiales. Por defecto no existe ningún registro y no se expulsa a nadie. No incluir cuentas de usuarios. El bot actual y los administradores quedan protegidos. `!antisupbots on` activa la comprobación periódica; `!antisupbots off` la desactiva. `antibots` solo actúa sobre cuentas reconocidas como bots por Whatsmeow, no sobre cualquier cuenta automatizada.
+
+### Parejas
+
+`!parejas` lista las parejas registradas en el grupo. Un miembro puede solicitar un registro con `!parejas registrar @miembro`; la otra persona debe aceptarlo con `!parejas aceptar @miembro`. La propuesta caduca en 24 horas. `!parejas cancelar` retira propuestas propias o dirigidas a la persona; `!parejas salir` elimina su pareja registrada. Este registro local no importa automáticamente los matrimonios de Asta.
+
+### Validación
+
+```bash
+go test -mod=mod ./...
+go build -mod=mod .
+```
+
+Las operaciones de red requieren una sesión de WhatsApp y permisos adecuados. Los saludos utilizan texto con menciones; las tarjetas enriquecidas de Baileys no se trasladan literalmente. La aceptación automática de solicitudes se consulta cada 45 segundos.
