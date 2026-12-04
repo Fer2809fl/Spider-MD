@@ -52,6 +52,14 @@ func Handle(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time)
 		body = strings.TrimSpace(evt.Message.GetExtendedTextMessage().GetText())
 	}
 
+	if evt.Info.IsGroup {
+		p, err := policyGet(evt.Info.Chat.String())
+		if err != nil { return true }
+		name, _, _ := groupParse(body, p)
+		handler := commandHandlers[name]
+		if handler == nil { return false }
+		return handler(client,evt,receivedAt)
+	}
 	command := strings.ToLower(body)
 	if len(command) > 0 {
 		switch command[0] {
