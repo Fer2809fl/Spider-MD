@@ -1,5 +1,4 @@
-// Migración de comandos de grupo de Asta-type a Go: Lou-Nyx.
-// GitHub: https://github.com/Lou-Nyx
+// Elaborado por: https://github.com/Lou-Nyx
 
 package general
 
