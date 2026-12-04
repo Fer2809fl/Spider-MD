@@ -158,13 +158,28 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 func jidNumber(j string)string{p:=strings.Split(j,"@")[0];return p}
 
 func (e *Engine) paymentPreview(c *whatsmeow.Client, ev *events.Message) bool {
-	name := strings.TrimSpace(ev.Info.PushName)
-	if name == "" {
-		name = "SPIDER-MD"
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	currency := "USD"
+	amount := uint64(3340)
+	requestFrom := "0@s.whatsapp.net"
+	note := "SPIDER-MD · DEMOSTRACIÓN DE JUEGO · SIN VALOR REAL"
+	msg := &waProto.Message{
+		RequestPaymentMessage: &waProto.RequestPaymentMessage{
+			CurrencyCodeIso4217: &currency,
+			Amount1000:          &amount,
+			RequestFrom:         &requestFrom,
+			NoteMessage: &waProto.Message{
+				Conversation: &note,
+			},
+		},
 	}
-	phone := jidNumber(ev.Info.Sender.ToNonAD().String())
-	message := fmt.Sprintf("~ %s                         +%s\n\n\n                 3,34 US$\n\n\n💵   Solicitud enviada a +57 322 3090406\n\n                                      SPIDER-MD", name, phone)
-	return reply(c, ev, message)
+	if _, err := c.SendMessage(ctx, ev.Info.Chat, msg); err != nil {
+		fmt.Printf("[ ECONOMIA ] No se pudo enviar la tarjeta nativa de pago: %v\\n", err)
+		return false
+	}
+	return true
 }
 
 func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u User, args []string) bool {
