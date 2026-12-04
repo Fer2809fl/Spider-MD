@@ -35,7 +35,7 @@ func TestGroupPolicyPersistenceAndIsolation(t *testing.T) {
 }
 
 func TestGroupPolicyRegistration(t *testing.T) {
-	for _,name:=range []string{"mute","unmute","adminmode","restringir","permitir","setprefix","sinprefijo","antilink","antilinwat","antispam","anti-estado","welcome","bye","autosoli","antibots"}{
+	for _,name:=range []string{"mute","unmute","adminmode","restringir","permitir","setprefix","sinprefijo","antilink","antilinwat","antispam","anti-estado","welcome","bye","autosoli","antibots","antisupbots","parejas"}{
 		if commandHandlers[name]==nil{t.Errorf("not registered: %s",name)}
 	}
 	if canonicalGroupCommand("expulsar")!="kick"||canonicalGroupCommand("bancomando")!="restringir"||canonicalGroupCommand("bal")!="balance"{t.Fatal("alias restriction mismatch")}
