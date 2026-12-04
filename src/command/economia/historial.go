@@ -88,7 +88,7 @@ func (e *Engine) historyCard(c *whatsmeow.Client, ev *events.Message, jid string
 	var details strings.Builder
 	var income, expense int64
 	var count int
-	fmt.Fprintf(&details, "╭─「 🕷️ SPIDER-MD · HISTORIAL 」\n│ PEDIDO N.º SPIDER-%s-%s\n│ Fecha: %s\n│ Usuario: @%s\n╰────────────────────\n",
+	fmt.Fprintf(&details, "╭─「 🕷️ SPIDER-MD · HISTORIAL 」\n│ PEDIDO N.º SPIDER-%s-%s\n│ Fecha: %s\n│ Usuario: %s\n╰────────────────────\n",
 		now.Format("20060102"), jidNumber(jid), now.Format("02/01/2006"), jidNumber(jid))
 	details.WriteString("\n🛍️ *ARTÍCULOS / MOVIMIENTOS DEL DÍA*\n")
 
