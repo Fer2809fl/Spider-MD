@@ -29,6 +29,14 @@ func RegisterWithCategory(name string, description string, category string, hand
 	registerCommandInfo(name, description, category)
 }
 
+func Unregister(name string) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	delete(commandHandlers, name)
+	commandInfoMu.Lock()
+	delete(commandInfo, name)
+	commandInfoMu.Unlock()
+}
+
 func init() {
 	Register("ping", "Muestra la latencia y el estado del bot.", handlePing)
 	Register("menu", "Muestra automáticamente todos los comandos disponibles.", handleMenu)
