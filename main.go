@@ -66,7 +66,7 @@ func main() {
 	}
 	for _, name := range economiacmd.CommandNames() {
 		if handler := economiacmd.HandlerFor(name); handler != nil {
-			pingcmd.Register(name, "Comando del sistema de economía.", handler)
+			pingcmd.Register(name, economiacmd.DescriptionFor(name), handler)
 		}
 	}
 
