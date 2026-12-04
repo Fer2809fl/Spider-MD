@@ -22,7 +22,7 @@ func Register(name string, description string, handler CommandHandler) {
 		return
 	}
 	commandHandlers[name] = handler
-	registerCommandInfo(name, description)
+	registerCommandInfo(name, description, categoryFor(name))
 }
 
 func init() {
@@ -80,19 +80,45 @@ func handlePing(client *whatsmeow.Client, evt *events.Message, receivedAt time.T
 	return sendReply(client, evt, reply)
 }
 
+func categoryFor(name string) string {
+	switch strings.ToLower(name) {
+	case "balance", "bal", "wallet", "dinero", "banco", "bank", "deposit", "depositar", "withdraw", "retirar", "pay", "transferir", "prestamo", "préstamo", "loan", "prestamos":
+		return "Economía / Finanzas"
+	case "daily", "work", "trabajar", "beg", "mendigar", "crime", "slut", "rob", "robar", "hunt", "cazar", "mine", "minar", "pescar", "fish", "dig", "excavar", "talar", "explorar", "allw", "workall":
+		return "Economía / Trabajos"
+	case "slots", "coinflip", "dice":
+		return "Economía / Juegos"
+	case "shop", "tienda", "buy", "comprar", "sell", "vender", "inv", "mochila", "use", "usar":
+		return "Economía / Tienda e inventario"
+	case "perfil", "setbio", "setcumple", "setedad", "setfoto", "titulos", "coleccion", "achievements", "logros", "missions", "misiones", "streak", "unlocks", "unlock", "masmorra", "top", "baltop":
+		return "Economía / Perfil y progreso"
+	default:
+		return "General"
+	}
+}
+
 func handleMenu(client *whatsmeow.Client, evt *events.Message, receivedAt time.Time) bool {
 	commands := listCommandInfo()
 	sort.Slice(commands, func(i, j int) bool {
-		return commands[i].Name < commands[j].Name
+		if commands[i].Category == commands[j].Category {
+			return commands[i].Name < commands[j].Name
+		}
+		return commands[i].Category < commands[j].Category
 	})
 
 	var builder strings.Builder
 	builder.WriteString("╭─「 SPIDER-MD / MENU 」\n")
 	builder.WriteString("│ COMANDOS DISPONIBLES\n")
+	lastCategory := ""
 	for _, command := range commands {
+		if command.Category != lastCategory {
+			lastCategory = command.Category
+			fmt.Fprintf(&builder, "│\n│ ━━ %s ━━\n", strings.ToUpper(lastCategory))
+		}
 		fmt.Fprintf(&builder, "│\n│ • %s\n│   %s\n", command.Name, command.Description)
 	}
 	builder.WriteString("│\n│ PREFIJOS: !  #  .  /\n")
+	builder.WriteString("│ Usa !<comando> para ejecutar\n")
 	builder.WriteString("╰────────────────────")
 	return sendReply(client, evt, builder.String())
 }
