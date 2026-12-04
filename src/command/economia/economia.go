@@ -162,16 +162,7 @@ func jidNumber(j string)string{p:=strings.Split(j,"@")[0];return p}
 
 func min64(a,b int64)int64{if a<b{return a};return b}
 
-func (e *Engine) game(c *whatsmeow.Client,ev *events.Message,jid string,u User,cmd string,args []string)bool{
-	if len(args)==0{return reply(c,ev,"Uso: ."+cmd+" <cantidad>")}
-	bet,ok:=parseAmount(args[0],u.Wallet);if !ok||bet>u.Wallet{return reply(c,ev,"Apuesta inválida o saldo insuficiente.")}
-	win:=rng.Intn(100)<48
-	if cmd=="coinflip"{win=rng.Intn(2)==0};if cmd=="dice"{win=rng.Intn(6)+1>=4}
-	delta:=-bet;if win{delta=bet}
-	if err:=e.change(jid,delta,0,10);err!=nil{return reply(c,ev,"No se pudo guardar el resultado.")};if delta>=0{_ = e.ledger("SYSTEM",jid,delta,"game:"+cmd,"Ganancia en "+cmd)}else{_ = e.ledger(jid,"SYSTEM",-delta,"game:"+cmd,"Apuesta perdida en "+cmd)}
-	result:="Perdiste";if win{result="¡Ganaste!"}
-	return reply(c,ev,fmt.Sprintf("「🎲」 *%s*\n%s\nApuesta: %s\nResultado: %s\nWallet: %s",strings.ToUpper(cmd),result,money(bet),map[bool]string{true:"GANANCIA",false:"PÉRDIDA"}[win],money(mustWallet(e,jid))))
-}
+
 func (e *Engine) items(c *whatsmeow.Client,ev *events.Message,jid string,u User,cmd string,args []string)bool{
 	if cmd=="mochila"||cmd=="coleccion"||cmd=="unlocks"{rows,err:=e.db.Query(`SELECT item,quantity FROM economy_inventory WHERE jid=? AND quantity>0 ORDER BY item`,jid);if err!=nil{return reply(c,ev,"No se pudo leer tu inventario.")};defer rows.Close();var b strings.Builder;b.WriteString("「🎒」 *INVENTARIO*\n");for rows.Next(){var item string;var n int64;_ = rows.Scan(&item,&n);fmt.Fprintf(&b,"\n• %s ×%d",item,n)};if b.Len()<30{b.WriteString("\nVacío.")};return reply(c,ev,b.String())}
 	if len(args)==0{return reply(c,ev,"Uso: ."+cmd+" <lucky_potion|shield|mystery_box> [cantidad]")}
