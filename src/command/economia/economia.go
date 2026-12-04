@@ -155,14 +155,117 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 	return false
 }
 func jidNumber(j string)string{p:=strings.Split(j,"@")[0];return p}
-func (e *Engine) loan(c *whatsmeow.Client,ev *events.Message,jid string,u User,args []string)bool{
-	if len(args)==0||strings.EqualFold(args[0],"estado"){var total,paid,due int64;err:=e.db.QueryRow(`SELECT total,paid,due_at FROM economy_loans WHERE borrower=? AND status='active'`,jid).Scan(&total,&paid,&due);if err==sql.ErrNoRows{return reply(c,ev,fmt.Sprintf("╭─「 PRÉSTAMO 」\n│ No tienes deuda activa.\n│ Límite disponible: %s\n│ Usa .prestamo <cantidad> <plazo>\n╰────────────────────",money(min64(25000+int64(u.Level-1)*15000,2000000)))};return reply(c,ev,fmt.Sprintf("╭─「 PRÉSTAMO 」\n│ Deuda: %s\n│ Pagado: %s\n│ Restante: %s\n│ Vence: %s\n╰────────────────────",money(total),money(paid),money(total-paid),time.Unix(due,0).Format("02/01/2006 15:04")))}
-	if strings.EqualFold(args[0],"pagar")||strings.EqualFold(args[0],"pay"){var id int64;var total,paid int64;err:=e.db.QueryRow(`SELECT id,total,paid FROM economy_loans WHERE borrower=? AND status='active'`,jid).Scan(&id,&total,&paid);if err!=nil{return reply(c,ev,"No tienes un préstamo pendiente.")};left:=total-paid;amount:=left;if len(args)>1{amount,_=parseAmount(args[1],left)};if amount<=0||amount>left||amount>u.Wallet{return reply(c,ev,"Cantidad inválida o saldo insuficiente. Wallet: "+money(u.Wallet))};tx,_:=e.db.Begin();_,err=tx.Exec(`UPDATE economy_users SET wallet=wallet-? WHERE jid=? AND wallet>=?`,amount,jid,amount);if err==nil{_,err=tx.Exec(`UPDATE economy_loans SET paid=paid+?,status=CASE WHEN paid+?>=total THEN 'paid' ELSE 'active' END WHERE id=?`,amount,amount,id)};if err!=nil{tx.Rollback();return reply(c,ev,"No se pudo registrar el abono.")};if err=tx.Commit();err!=nil{return reply(c,ev,"No se pudo confirmar el abono.")};return reply(c,ev,fmt.Sprintf("╭─「 PAGO DE PRÉSTAMO 」\n│ %s\n│\n│ ✓ Abono realizado\n│ Cantidad: %s\n│ Deuda restante: %s\n╰────────────────────",jidNumber(jid),money(amount),money(left-amount)))}
-	amount,ok:=parseAmount(args[0],min64(25000+int64(u.Level-1)*15000,2000000));if !ok||amount<100||amount>min64(25000+int64(u.Level-1)*15000,2000000){return reply(c,ev,"Uso: .prestamo <100..límite> <1d|7d|15d|1m>")}
-	term:=7;if len(args)>1{switch strings.ToLower(args[1]){case "1","1d","1dia":term=1;case "7","7d":term=7;case "15","15d":term=15;case "1m","30","30d":term=30;default:return reply(c,ev,"Plazo válido: 1d, 7d, 15d o 1m.")}}
-	var count int;_ = e.db.QueryRow(`SELECT COUNT(*) FROM economy_loans WHERE borrower=? AND status='active'`,jid).Scan(&count);if count>0{return reply(c,ev,"Ya tienes un préstamo activo. Usa .prestamo estado o .prestamo pagar <cantidad>.")}
-	total:=amount+amount/10
-	tx,err:=e.db.Begin();if err!=nil{return reply(c,ev,"No se pudo crear el préstamo.")};_,err=tx.Exec(`UPDATE economy_users SET wallet=wallet+? WHERE jid=?`,amount,jid);if err==nil{_,err=tx.Exec(`INSERT INTO economy_loans(borrower,principal,total,due_at,created_at) VALUES(?,?,?,?,?)`,jid,amount,total,time.Now().Add(time.Duration(term)*24*time.Hour).Unix(),time.Now().Unix())};if err!=nil{tx.Rollback();return reply(c,ev,"No se pudo crear el préstamo.")};if err=tx.Commit();err!=nil{return reply(c,ev,"No se pudo confirmar el préstamo.")};return reply(c,ev,fmt.Sprintf("╭─「 PRÉSTAMO APROBADO 」\n│ +%s\n│\n│ ✓ Solicitud aprobada\n│ Capital: %s\n│ Total con interés: %s\n│ Interés: 10%%\n│ Plazo: %d días\n│ Vence: %s\n╰────────────────────",money(amount),money(amount),money(total),term,time.Now().Add(time.Duration(term)*24*time.Hour).Format("02/01/2006")))
+func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u User, args []string) bool {
+	if len(args) == 0 || strings.EqualFold(args[0], "estado") {
+		var total, paid, due int64
+		err := e.db.QueryRow(`SELECT total, paid, due_at FROM economy_loans WHERE borrower=? AND status='active'`, jid).Scan(&total, &paid, &due)
+		if err == sql.ErrNoRows {
+			limit := min64(25000+int64(u.Level-1)*15000, 2000000)
+			message := fmt.Sprintf(
+				"╭─「 PRÉSTAMO 」\n│ No tienes deuda activa.\n│ Límite disponible: %s\n│ Usa .prestamo <cantidad> <plazo>\n╰────────────────────",
+				money(limit),
+			)
+			return reply(c, ev, message)
+		}
+		if err != nil {
+			return reply(c, ev, "No se pudo consultar tu préstamo.")
+		}
+		message := fmt.Sprintf(
+			"╭─「 PRÉSTAMO 」\n│ Deuda: %s\n│ Pagado: %s\n│ Restante: %s\n│ Vence: %s\n╰────────────────────",
+			money(total), money(paid), money(total-paid), time.Unix(due, 0).Format("02/01/2006 15:04"),
+		)
+		return reply(c, ev, message)
+	}
+
+	if strings.EqualFold(args[0], "pagar") || strings.EqualFold(args[0], "pay") {
+		var id, total, paid int64
+		err := e.db.QueryRow(`SELECT id, total, paid FROM economy_loans WHERE borrower=? AND status='active'`, jid).Scan(&id, &total, &paid)
+		if err != nil {
+			return reply(c, ev, "No tienes un préstamo pendiente.")
+		}
+		left := total - paid
+		amount := left
+		if len(args) > 1 {
+			var ok bool
+			amount, ok = parseAmount(args[1], left)
+			if !ok {
+				return reply(c, ev, "Cantidad inválida.")
+			}
+		}
+		if amount <= 0 || amount > left || amount > u.Wallet {
+			return reply(c, ev, "Cantidad inválida o saldo insuficiente. Wallet: "+money(u.Wallet))
+		}
+		tx, err := e.db.Begin()
+		if err != nil {
+			return reply(c, ev, "No se pudo iniciar el abono.")
+		}
+		_, err = tx.Exec(`UPDATE economy_users SET wallet=wallet-? WHERE jid=? AND wallet>=?`, amount, jid, amount)
+		if err == nil {
+			_, err = tx.Exec(`UPDATE economy_loans SET paid=paid+?, status=CASE WHEN paid+?>=total THEN 'paid' ELSE 'active' END WHERE id=?`, amount, amount, id)
+		}
+		if err != nil {
+			_ = tx.Rollback()
+			return reply(c, ev, "No se pudo registrar el abono.")
+		}
+		if err = tx.Commit(); err != nil {
+			return reply(c, ev, "No se pudo confirmar el abono.")
+		}
+		message := fmt.Sprintf(
+			"╭─「 PAGO DE PRÉSTAMO 」\n│ %s\n│\n│ ✓ Abono realizado\n│ Cantidad: %s\n│ Deuda restante: %s\n╰────────────────────",
+			jidNumber(jid), money(amount), money(left-amount),
+		)
+		return reply(c, ev, message)
+	}
+
+	limit := min64(25000+int64(u.Level-1)*15000, 2000000)
+	amount, ok := parseAmount(args[0], limit)
+	if !ok || amount < 100 || amount > limit {
+		return reply(c, ev, fmt.Sprintf("Uso: .prestamo <100..%s> <1d|7d|15d|1m>", commas(limit)))
+	}
+	term := 7
+	if len(args) > 1 {
+		switch strings.ToLower(args[1]) {
+		case "1", "1d", "1dia":
+			term = 1
+		case "7", "7d":
+			term = 7
+		case "15", "15d":
+			term = 15
+		case "1m", "30", "30d":
+			term = 30
+		default:
+			return reply(c, ev, "Plazo válido: 1d, 7d, 15d o 1m.")
+		}
+	}
+	var count int
+	if err := e.db.QueryRow(`SELECT COUNT(*) FROM economy_loans WHERE borrower=? AND status='active'`, jid).Scan(&count); err != nil {
+		return reply(c, ev, "No se pudo verificar tu préstamo activo.")
+	}
+	if count > 0 {
+		return reply(c, ev, "Ya tienes un préstamo activo. Usa .prestamo estado o .prestamo pagar <cantidad>.")
+	}
+	total := amount + amount/10
+	tx, err := e.db.Begin()
+	if err != nil {
+		return reply(c, ev, "No se pudo crear el préstamo.")
+	}
+	_, err = tx.Exec(`UPDATE economy_users SET wallet=wallet+? WHERE jid=?`, amount, jid)
+	if err == nil {
+		_, err = tx.Exec(`INSERT INTO economy_loans(borrower, principal, total, due_at, created_at) VALUES(?,?,?,?,?)`,
+			jid, amount, total, time.Now().Add(time.Duration(term)*24*time.Hour).Unix(), time.Now().Unix())
+	}
+	if err != nil {
+		_ = tx.Rollback()
+		return reply(c, ev, "No se pudo crear el préstamo.")
+	}
+	if err = tx.Commit(); err != nil {
+		return reply(c, ev, "No se pudo confirmar el préstamo.")
+	}
+	message := fmt.Sprintf(
+		"╭─「 PRÉSTAMO APROBADO 」\n│ +%s\n│\n│ ✓ Solicitud aprobada\n│ Capital: %s\n│ Total con interés: %s\n│ Interés: 10%%\n│ Plazo: %d días\n│ Vence: %s\n╰────────────────────",
+		money(amount), money(amount), money(total), term, time.Now().Add(time.Duration(term)*24*time.Hour).Format("02/01/2006"),
+	)
+	return reply(c, ev, message)
 }
 func min64(a,b int64)int64{if a<b{return a};return b}
 func (e *Engine) earn(c *whatsmeow.Client,ev *events.Message,jid,cmd string)bool{
