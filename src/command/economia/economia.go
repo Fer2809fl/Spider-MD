@@ -397,51 +397,6 @@ func (e *Engine) items(c *whatsmeow.Client,ev *events.Message,jid string,u User,
 	tx,err:=e.db.Begin();if err!=nil{return reply(c,ev,"Compra cancelada.")};_,err=tx.Exec(`UPDATE economy_users SET wallet=wallet-? WHERE jid=? AND wallet>=?`,total,jid,total);if err==nil{_,err=tx.Exec(`INSERT INTO economy_inventory(jid,item,quantity) VALUES(?,?,?) ON CONFLICT(jid,item) DO UPDATE SET quantity=quantity+excluded.quantity`,jid,item,qty)};if err!=nil{tx.Rollback();return reply(c,ev,"Compra cancelada.")};_ = tx.Commit();_ = e.ledger(jid,"SYSTEM",total,"buy","Compra de "+item+" ×"+strconv.FormatInt(qty,10));return reply(c,ev,"「🛒」 Compra exitosa\n"+item+" ×"+strconv.FormatInt(qty,10)+"\nPagaste: "+money(total))
 }
 
-func (e *Engine) history(c *whatsmeow.Client, ev *events.Message, jid string, at time.Time) bool {
-	now := at.In(time.Local)
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	end := start.AddDate(0, 0, 1)
-	rows, err := e.db.Query(`SELECT from_jid,to_jid,amount,kind,note,created_at FROM economy_ledger WHERE (from_jid=? OR to_jid=?) AND created_at>=? AND created_at<? ORDER BY created_at ASC,id ASC`, jid, jid, start.Unix(), end.Unix())
-	if err != nil { return reply(c, ev, "「❌」 No se pudo consultar tu historial.") }
-	defer rows.Close()
-	var lines []string
-	var income, expense int64
-	for rows.Next() {
-		var from, to, kind, note string
-		var amount, created int64
-		if err := rows.Scan(&from, &to, &amount, &kind, &note, &created); err != nil { continue }
-		timeLabel := time.Unix(created, 0).In(time.Local).Format("15:04")
-		label := strings.ToUpper(strings.ReplaceAll(kind, "_", " "))
-		switch {
-		case from == jid && to == jid:
-			lines = append(lines, fmt.Sprintf("│ %s  ↔️ %s · %s", timeLabel, label, money(amount)))
-		case to == jid:
-			income += amount
-			lines = append(lines, fmt.Sprintf("│ %s  🟢 +%s · %s", timeLabel, money(amount), label))
-		case from == jid:
-			expense += amount
-			lines = append(lines, fmt.Sprintf("│ %s  🔴 -%s · %s", timeLabel, money(amount), label))
-		}
-		if strings.TrimSpace(note) != "" { lines[len(lines)-1] += "\n│     " + note }
-	}
-	if err := rows.Err(); err != nil { return reply(c, ev, "「❌」 No se pudo leer todo tu historial.") }
-	u, err := e.user(jid)
-	if err != nil { return reply(c, ev, "「❌」 No se pudo cargar tu saldo.") }
-	var b strings.Builder
-	fmt.Fprintf(&b, "╭━━━〔 🕷️ SPIDER-MD 〕━━━╮\n")
-	fmt.Fprintf(&b, "┃       HISTORIAL DIARIO       ┃\n")
-	fmt.Fprintf(&b, "╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n")
-	fmt.Fprintf(&b, "📅 Fecha: %s\n👤 Usuario: @%s\n\n", now.Format("02/01/2006"), jidNumber(jid))
-	fmt.Fprintf(&b, "🟢 Ingresos: %s\n🔴 Gastos: %s\n💰 Balance del día: %s\n", money(income), money(expense), money(income-expense))
-	fmt.Fprintf(&b, "👛 Wallet: %s\n🏦 Banco: %s\n💎 Total: %s\n", money(u.Wallet), money(u.Bank), money(u.Wallet+u.Bank))
-	b.WriteString("\n┏━━〔 MOVIMIENTOS DEL DÍA 〕\n")
-	if len(lines) == 0 { b.WriteString("┃ Aún no hay transacciones registradas hoy.\n") } else {
-		for _, line := range lines { b.WriteString(line); b.WriteByte('\n') }
-	}
-	b.WriteString("╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n")
-	b.WriteString("       SPIDER-MD · ECONOMY SYSTEM")
-	return reply(c, ev, b.String())
-}
 
 func (e *Engine) ranking(c *whatsmeow.Client,ev *events.Message,cmd string)bool{
 	order:="wallet+bank";if cmd=="top"{order="xp"}
