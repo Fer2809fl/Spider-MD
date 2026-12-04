@@ -1,12 +1,14 @@
 package economia
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types/events"
+	"github.com/Fer2809fl/Spider-MD/src/identity"
 )
 
 const (
@@ -21,7 +23,7 @@ func HandleHistorial(c *whatsmeow.Client, ev *events.Message, at time.Time) bool
 	if engine == nil || ev == nil || ev.Message == nil || ev.Info.IsFromMe {
 		return false
 	}
-	jid := ev.Info.Sender.ToNonAD().String()
+	jid := identity.ResolvePN(context.Background(), c, ev.Info.Sender).String()
 	return engine.historyCard(c, ev, jid, at)
 }
 
