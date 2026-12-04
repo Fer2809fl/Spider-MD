@@ -22,6 +22,8 @@ func HandlerFor(name string) CommandHandler {
 		return HandleRetirar
 	case "pay", "transferir":
 		return HandleTransferir
+	case "pt":
+		return HandlePt
 	case "prestamo", "préstamo", "loan", "prestamos":
 		return HandlePrestamo
 	case "daily":
@@ -97,4 +99,8 @@ func HandlerFor(name string) CommandHandler {
 	default:
 		return nil
 	}
+}
+
+func HandlePt(c *whatsmeow.Client, ev *events.Message, at time.Time) bool {
+	return handleCommand(c, ev, at, "pt")
 }
