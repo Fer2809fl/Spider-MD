@@ -118,8 +118,7 @@ func Handle(c *whatsmeow.Client,ev *events.Message,at time.Time) bool {
 		to:=target+"@s.whatsapp.net"
 		tx,er:=engine.db.Begin();if er!=nil{return reply(c,ev,"No se pudo iniciar la transferencia.")}
 		_,er=tx.Exec(`INSERT OR IGNORE INTO economy_users(jid,created_at,updated_at) VALUES(?,?,?)`,to,time.Now().Unix(),time.Now().Unix())
-		if er==nil{_,er=tx.Exec(`UPDATE economy_users SET wallet=wallet-?,updated_at=? WHERE jid=? AND wallet>=?`,amount,time.Now().Unix(),jid,amount)}
-		if er==nil{var n int;n,er=affected(tx);if er==nil&&n==0{er=fmt.Errorf("saldo insuficiente")}}
+		if er==nil{var res sql.Result;res,er=tx.Exec(`UPDATE economy_users SET wallet=wallet-?,updated_at=? WHERE jid=? AND wallet>=?`,amount,time.Now().Unix(),jid,amount);if er==nil{var n int64;n,er=res.RowsAffected();if er==nil&&n==0{er=fmt.Errorf("saldo insuficiente")}}}
 		if er==nil{_,er=tx.Exec(`UPDATE economy_users SET wallet=wallet+?,updated_at=? WHERE jid=?`,amount,time.Now().Unix(),to)}
 		if er==nil{_,er=tx.Exec(`INSERT INTO economy_ledger(from_jid,to_jid,amount,kind,created_at) VALUES(?,?,?,'transfer',?)`,jid,to,amount,time.Now().Unix())}
 		if er!=nil{tx.Rollback();return reply(c,ev,"「❌」 Transferencia cancelada. "+er.Error())};if er=tx.Commit();er!=nil{return reply(c,ev,"No se pudo confirmar el pago.")}
@@ -149,7 +148,6 @@ func Handle(c *whatsmeow.Client,ev *events.Message,at time.Time) bool {
 	}
 	return false
 }
-func affected(tx *sql.Tx)(int,error){r,e:=tx.Exec("SELECT 1");if e!=nil{return 0,e};_ = r;return 1,nil}
 func jidNumber(j string)string{p:=strings.Split(j,"@")[0];return p}
 func (e *Engine) loan(c *whatsmeow.Client,ev *events.Message,jid string,u User,args []string)bool{
 	if len(args)==0||strings.EqualFold(args[0],"estado"){var total,paid,due int64;err:=e.db.QueryRow(`SELECT total,paid,due_at FROM economy_loans WHERE borrower=? AND status='active'`,jid).Scan(&total,&paid,&due);if err==sql.ErrNoRows{return reply(c,ev,fmt.Sprintf("╭─「 PRÉSTAMO 」\n│ No tienes deuda activa.\n│ Límite disponible: %s\n│ Usa .prestamo <cantidad> <plazo>\n╰────────────────────",money(min64(25000+int64(u.Level-1)*15000,2000000)))};return reply(c,ev,fmt.Sprintf("╭─「 PRÉSTAMO 」\n│ Deuda: %s\n│ Pagado: %s\n│ Restante: %s\n│ Vence: %s\n╰────────────────────",money(total),money(paid),money(total-paid),time.Unix(due,0).Format("02/01/2006 15:04")))}
