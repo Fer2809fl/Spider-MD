@@ -125,6 +125,14 @@ func handleNSH(client *whatsmeow.Client, ev *events.Message, _ time.Time) bool {
 			if err == nil && validROM(data) { valid = append(valid, game) }
 		}
 		if err := writeGames(valid); err != nil { return sendText(client, ev, "❌ No se pudo sincronizar la lista.") }
+		if registerDynamic != nil {
+			for _, item := range valid {
+				game := item
+				registerDynamic(game.Command, "Ejecuta "+game.Title+" en SPIDER POCKET NES.", "Desarrollo", func(c *whatsmeow.Client, e *events.Message, _ time.Time) bool {
+					return runGame(c, e, game)
+				})
+			}
+		}
 		return sendText(client, ev, fmt.Sprintf("✅ *SPIDER POCKET ACTUALIZADO*%s🎮 Juegos sincronizados: *%d*%s💾 Carpeta: *games/nes*%s🕹️ Ejecuta cada juego con su comando.", nl()+nl(), len(valid), nl(), nl()))
 	}
 	title := strings.TrimSpace(strings.Join(args, " "))
