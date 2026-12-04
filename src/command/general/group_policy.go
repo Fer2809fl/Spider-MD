@@ -29,6 +29,7 @@ type groupPolicy struct {
 	AdminOnly, NoPrefix, AntiStatus, WelcomeOn, ByeOn, AutoApprove, AntiBots, AntiSubbots bool
 	Couples []groupCouple
 	Proposals []groupProposal
+	Warnings map[string]int
 	Prefixes, Blocked, Muted []string
 	Welcome, Bye string
 	Link, WhatsApp, Spam groupProtection
@@ -230,19 +231,34 @@ func handlePolicyCommand(c *whatsmeow.Client,e *events.Message,s groupCommand) b
 
 var externalLink = regexp.MustCompile("(?i)(https?://|www\\.)[a-z0-9.-]+\\.[a-z]{2,}|\\b[a-z0-9.-]+\\.(com|net|org|io|app|dev|me|info|co|mx)\\b")
 var whatsappLink = regexp.MustCompile("(?i)\\b(chat\\.whatsapp\\.com|api\\.whatsapp\\.com|whatsapp\\.com|wa\\.me|whatsapp\\.net)\\b")
-type repeatBucket struct { text string; count int; at time.Time }
+type spamEntry struct { id string; at time.Time }
+type spamBucket struct { recent []spamEntry; blocked bool }
 var repeatMu sync.Mutex
-var repeats = map[string]repeatBucket{}
+var repeats = map[string]spamBucket{}
 
-func repeatedGroupMessage(key,body string) bool {
-	if body=="" {return false}
-	repeatMu.Lock();defer repeatMu.Unlock()
-	now:=time.Now()
-	if len(repeats)>=4096 {for k,v:=range repeats{if now.Sub(v.at)>10*time.Second{delete(repeats,k)}};if len(repeats)>=4096{repeats=map[string]repeatBucket{}}}
+func recordGroupSpam(key,id string,now time.Time)([]string,bool,bool) {
+	repeatMu.Lock()
+	defer repeatMu.Unlock()
+	if len(repeats)>=1500 {
+		for k,v:=range repeats{if len(v.recent)==0||now.Sub(v.recent[len(v.recent)-1].at)>=30*time.Second{delete(repeats,k)}}
+		if len(repeats)>=1500{for k:=range repeats{delete(repeats,k);break}}
+	}
 	b:=repeats[key]
-	if now.Sub(b.at)>10*time.Second||b.text!=body{b=repeatBucket{text:body}}
-	b.count++;b.at=now;repeats[key]=b
-	return b.count>=5
+	recent:=[]spamEntry{}
+	for _,entry:=range b.recent{if now.Sub(entry.at)<30*time.Second{recent=append(recent,entry)}}
+	if len(recent)<=5{b.blocked=false}
+	recent=append(recent,spamEntry{id:id,at:now})
+	over:=len(recent)>5
+	first:=over&&!b.blocked
+	b.blocked=over
+	if len(recent)>64{recent=recent[len(recent)-64:]}
+	b.recent=recent
+	repeats[key]=b
+	if !over{return nil,false,false}
+	if !first{return []string{id},true,false}
+	ids:=[]string{}
+	for _,entry:=range recent{ids=append(ids,entry.id)}
+	return ids,true,true
 }
 
 // GroupGate applies moderation and command restrictions before dispatch.
@@ -260,11 +276,17 @@ func GroupGate(c *whatsmeow.Client,e *events.Message) bool {
 	text:=body
 	if text==""{text=e.Message.GetImageMessage().GetCaption();if text==""{text=e.Message.GetVideoMessage().GetCaption()}}
 	if whatsappLink.MatchString(text){m=p.WhatsApp}else if externalLink.MatchString(text){m=p.Link}
-	if p.Spam.enabled()&&repeatedGroupMessage(e.Info.Chat.String()+":"+sender,text){m=groupProtection{m.Kick||p.Spam.Kick,m.Warn||p.Spam.Warn,m.Del||p.Spam.Del}}
+	spamIDs:=[]string{}
+	spamOver:=false
+	if p.Spam.enabled(){
+		var first bool
+		spamIDs,spamOver,first=recordGroupSpam(e.Info.Chat.String()+":"+sender,e.Info.ID,time.Now())
+		if spamOver{m=groupProtection{m.Kick||(p.Spam.Kick&&first),m.Warn||(p.Spam.Warn&&first),m.Del||p.Spam.Del}}
+	}
 	status:=p.AntiStatus&&e.Message.GetGroupStatusMessageV2()!=nil
 	botSignal:=p.AntiBots&&(e.Info.Sender.IsBot()||e.Info.SenderAlt.IsBot())
 	restricted:=known&&(p.AdminOnly||len(p.Blocked)>0)
-	if !muted&&!m.enabled()&&!status&&!restricted&&!botSignal{return false}
+	if !muted&&!m.enabled()&&!status&&!restricted&&!botSignal&&!spamOver{return false}
 	ctx,cancel:=context.WithTimeout(context.Background(),25*time.Second);defer cancel()
 	info,err:=c.GetGroupInfo(ctx,e.Info.Chat)
 	if err!=nil||info==nil{return restricted||muted}
@@ -279,10 +301,20 @@ func GroupGate(c *whatsmeow.Client,e *events.Message) bool {
 			}
 		}
 	}
-	if muted||status||m.enabled(){
+	if muted||status||m.enabled()||spamOver{
 		if groupHasAdmin(info,c.Store.GetJID(),c.Store.GetLID()){
-			if muted||status||m.Del{if _,err:=c.SendMessage(ctx,e.Info.Chat,c.BuildRevoke(e.Info.Chat,e.Info.Sender,e.Info.ID));err!=nil{fmt.Printf("[ SPIDER-MD ] Revocación: %v\n",err)}}
-			if m.Warn{groupReply(c,e,"Mensaje contrario a las reglas del grupo.",nil,true)}
+			if muted||status||m.Del{
+				ids:=[]string{e.Info.ID}
+				if spamOver&&p.Spam.Del&&len(spamIDs)>0{ids=spamIDs}
+				for _,id:=range ids{if _,err:=c.SendMessage(ctx,e.Info.Chat,c.BuildRevoke(e.Info.Chat,e.Info.Sender,id));err!=nil{fmt.Printf("[ SPIDER-MD ] Revocación: %v\n",err)}}
+			}
+			if m.Warn{
+				key:=sender
+				if member:=memberFor(info,e.Info.Sender,e.Info.SenderAlt);member!=nil{key=participantKey(*member)}
+				count:=0
+				_,err:=policyChange(e.Info.Chat.String(),func(p *groupPolicy){if p.Warnings==nil{p.Warnings=map[string]int{}};p.Warnings[key]++;count=p.Warnings[key]})
+				if err==nil{groupReply(c,e,fmt.Sprintf("Advertencia %d: @%s. Mensaje contrario a las reglas del grupo.",count,e.Info.Sender.User),[]string{e.Info.Sender.String()},true)}else{fmt.Printf("[ SPIDER-MD ] Advertencia: %v\n",err)}
+			}
 			if m.Kick{if _,err:=c.UpdateGroupParticipants(ctx,e.Info.Chat,[]types.JID{e.Info.Sender},whatsmeow.ParticipantChangeRemove);err!=nil{fmt.Printf("[ SPIDER-MD ] Moderación: %v\n",err)}}
 		}
 		return true
