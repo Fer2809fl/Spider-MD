@@ -16,6 +16,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/Fer2809fl/Spider-MD/config"
 	pingcmd "github.com/Fer2809fl/Spider-MD/src/command/general"
+	economiacmd "github.com/Fer2809fl/Spider-MD/src/command/economia"
 	"github.com/mdp/qrterminal/v3"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store/sqlstore"
@@ -59,6 +60,10 @@ func main() {
 		fatal("No se pudo abrir la base de sesión: %v", err)
 	}
 	defer container.Close()
+
+	if err := economiacmd.Init(dbPath); err != nil {
+		fatal("No se pudo inicializar la economía: %v", err)
+	}
 
 	device, err := container.GetFirstDevice(ctx)
 	if err != nil {
@@ -280,7 +285,9 @@ func (b *spiderBot) handleEvent(raw any) {
 	case *events.Message:
 		receivedAt := time.Now()
 		fmt.Printf("%s[ MESSAGE ] Mensaje entrante de %s en %s%s\n", style.cyan, evt.Info.Sender.String(), evt.Info.Chat.String(), style.reset)
-		pingcmd.Handle(b.client, evt, receivedAt)
+		if !pingcmd.Handle(b.client, evt, receivedAt) {
+			economiacmd.Handle(b.client, evt, receivedAt)
+		}
 	}
 }
 
