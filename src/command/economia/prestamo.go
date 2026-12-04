@@ -41,6 +41,9 @@ func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u Use
 		if target == jid {
 			return reply(c, ev, "No puedes prestarte dinero a ti mismo.")
 		}
+		if strings.HasSuffix(target, "@lid") {
+			return reply(c, ev, "No pude convertir el LID del destinatario a su JID de teléfono. Menciónalo desde un grupo donde WhatsApp muestre su identidad o usa su JID PN.")
+		}
 		amount, ok := parseAmount(args[0], 2000000)
 		if !ok || amount < 100 || amount > 2000000 {
 			return reply(c, ev, "Cantidad inválida. El límite por préstamo es 2,000,000 ¥.")
