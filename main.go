@@ -15,6 +15,7 @@ import (
 
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/Fer2809fl/Spider-MD/config"
+	"github.com/Fer2809fl/Spider-MD/src/identity"
 	pingcmd "github.com/Fer2809fl/Spider-MD/src/command/general"
 	economiacmd "github.com/Fer2809fl/Spider-MD/src/command/economia"
 	desarrollocmd "github.com/Fer2809fl/Spider-MD/src/command/desarrollo"
@@ -332,6 +333,10 @@ func printConnected(client *whatsmeow.Client) {
 	fmt.Println("  ╰──────────────────────────────────────╯" + style.reset)
 	if client.Store.ID != nil {
 		fmt.Printf("%s  DEVICE  : %s%s\n", style.dim, client.Store.ID.String(), style.reset)
+	}
+	ownerIDs := identity.OwnerIDs(context.Background(), client)
+	for _, ownerID := range ownerIDs {
+		fmt.Printf("%s  OWNER   : %s%s\n", style.dim, ownerID.String(), style.reset)
 	}
 	fmt.Println(style.white + "  COMMAND : !ping" + style.reset)
 	fmt.Println(style.dim + "  Esperando mensajes de WhatsApp..." + style.reset)
