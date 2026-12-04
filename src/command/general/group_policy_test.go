@@ -3,6 +3,7 @@ package general
 import (
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestGroupPrefixParsing(t *testing.T) {
@@ -39,6 +40,18 @@ func TestGroupPolicyRegistration(t *testing.T) {
 		if commandHandlers[name]==nil{t.Errorf("not registered: %s",name)}
 	}
 	if canonicalGroupCommand("expulsar")!="kick"||canonicalGroupCommand("bancomando")!="restringir"||canonicalGroupCommand("bal")!="balance"{t.Fatal("alias restriction mismatch")}
+}
+
+func TestSpamWindow(t *testing.T) {
+	now:=time.Now()
+	for i:=0;i<5;i++{
+		if _,over,_:=recordGroupSpam("test-spam","message",now.Add(time.Duration(i)*time.Second));over{t.Fatal("triggered before sixth message")}
+	}
+	ids,over,first:=recordGroupSpam("test-spam","six",now.Add(5*time.Second))
+	if !over||!first||len(ids)!=6{t.Fatalf("unexpected first trigger: %v %t %t",ids,over,first)}
+	ids,over,first=recordGroupSpam("test-spam","seven",now.Add(6*time.Second))
+	if !over||first||len(ids)!=1{t.Fatal("repeated warning or incorrect deletion")}
+	if _,over,_:=recordGroupSpam("test-spam","new",now.Add(40*time.Second));over{t.Fatal("window did not reset")}
 }
 
 // Elaborado por: Sakura Chan
