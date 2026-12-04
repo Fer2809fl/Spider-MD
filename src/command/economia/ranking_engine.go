@@ -2,6 +2,7 @@ package economia
 
 import (
  "fmt"
+ "strings"
  "go.mau.fi/whatsmeow"
  "go.mau.fi/whatsmeow/types/events"
 )
