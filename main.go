@@ -103,6 +103,7 @@ func main() {
 	}
 
 	printConnected(client)
+	go pingcmd.RunGroupApprovals(ctx, client)
 	select {
 	case <-ctx.Done():
 		fmt.Println()
