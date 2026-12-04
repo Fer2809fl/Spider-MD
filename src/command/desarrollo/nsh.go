@@ -76,7 +76,10 @@ func handleNSH(client *whatsmeow.Client, ev *events.Message, _ time.Time) bool {
 	args := commandArgs(ev)
 	action := ""
 	if len(args) > 0 { action = strings.ToLower(args[0]) }
-	target := strings.TrimSpace(strings.Join(args[1:], " "))
+	target := ""
+	if len(args) > 1 {
+		target = strings.TrimSpace(strings.Join(args[1:], " "))
+	}
 	games := readGames()
 	switch action {
 	case "lista", "listar", "list":
