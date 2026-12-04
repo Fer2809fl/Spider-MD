@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/Fer2809fl/Spider-MD/config"
+	"github.com/Fer2809fl/Spider-MD/src/identity"
 	"go.mau.fi/whatsmeow"
 	waAICommon "go.mau.fi/whatsmeow/proto/waAICommon"
 	waAICommonDeprecated "go.mau.fi/whatsmeow/proto/waAICommonDeprecated"
@@ -72,7 +73,7 @@ func RegisterCommands(register registrar) {
 
 func handleNSH(client *whatsmeow.Client, ev *events.Message, _ time.Time) bool {
 	if ev == nil || ev.Message == nil || ev.Info.IsFromMe { return false }
-	if !isOwner(ev) { return sendText(client, ev, "🔒 Este comando solo puede usarlo el owner.") }
+	if !isOwner(client, ev) { return sendText(client, ev, "🔒 Este comando solo puede usarlo el owner.") }
 	args := commandArgs(ev)
 	action := ""
 	if len(args) > 0 { action = strings.ToLower(args[0]) }
@@ -356,10 +357,8 @@ func commandArgs(ev *events.Message)[]string {
 	if body==""{return nil};if i:=strings.IndexByte(body,10);i>=0{body=body[:i]};if strings.ContainsAny(body[:1],"!#./"){body=strings.TrimSpace(body[1:])}
 	fields:=strings.Fields(body);if len(fields)>1{return fields[1:]};return nil
 }
-func isOwner(ev *events.Message)bool {
-	if ev==nil{return false};user:=ev.Info.Sender.ToNonAD().User;var b strings.Builder
-	for _,r:=range user{if r>='0'&&r<='9'{b.WriteRune(r)}}
-	return b.String()==config.OwnerNumber
+func isOwner(client *whatsmeow.Client, ev *events.Message) bool {
+	return identity.IsOwner(context.Background(), client, ev)
 }
 func sendText(client *whatsmeow.Client,ev *events.Message,text string)bool {
 	ctx,cancel:=context.WithTimeout(context.Background(),20*time.Second);defer cancel()
