@@ -26,7 +26,7 @@ type groupProtection struct { Kick, Warn, Del bool }
 func (p groupProtection) enabled() bool { return p.Kick || p.Warn || p.Del }
 
 type groupPolicy struct {
-	AdminOnly, NoPrefix, AntiStatus, WelcomeOn, ByeOn bool
+	AdminOnly, NoPrefix, AntiStatus, WelcomeOn, ByeOn, AutoApprove bool
 	Prefixes, Blocked, Muted []string
 	Welcome, Bye string
 	Link, WhatsApp, Spam groupProtection
@@ -34,7 +34,11 @@ type groupPolicy struct {
 
 var policyMu sync.Mutex
 var policyPath = filepath.Join(filepath.Dir(config.DatabasePath), "group-settings.json")
-var groupAliases = map[string]string{}
+var groupAliases = map[string]string{
+	"bal":"balance","wallet":"balance","dinero":"balance","bank":"banco",
+	"depositar":"deposit","retirar":"withdraw","transferir":"pay","history":"historial","movimientos":"historial","transacciones":"historial",
+	"préstamo":"prestamo","loan":"prestamo","prestamos":"prestamo","trabajar":"work","mendigar":"beg","robar":"rob","cazar":"hunt","mine":"minar","fish":"pescar","excavar":"dig","workall":"allw","tienda":"shop","comprar":"buy","vender":"sell","inv":"mochila","logros":"achievements","misiones":"missions","unlock":"unlocks","usar":"use",
+}
 
 func policyRead() (map[string]groupPolicy, error) {
 	data := map[string]groupPolicy{}
@@ -89,6 +93,7 @@ func init() {
 		{"anti-estado","Modera estados de grupo.","antiestado antistatus",true,true},
 		{"welcome","Configura bienvenidas.","bienvenida",true,false},
 		{"bye","Configura despedidas.","despedida",true,false},
+		{"autosoli","Acepta solicitudes de ingreso automáticamente.","autoadmitir autoaceptar",true,true},
 	} {
 		s := spec
 		h := func(c *whatsmeow.Client, e *events.Message, _ time.Time) bool { return handlePolicyCommand(c,e,s) }
@@ -150,9 +155,9 @@ func handlePolicyCommand(c *whatsmeow.Client,e *events.Message,s groupCommand) b
 	arg := ""; if len(fields)>0 { arg=strings.ToLower(fields[0]) }
 	var edit func(*groupPolicy)
 	switch s.name {
-	case "adminmode","sinprefijo","anti-estado":
+	case "adminmode","sinprefijo","anti-estado","autosoli":
 		if enabled,ok := groupToggle(arg); ok {
-			edit=func(p *groupPolicy){ switch s.name { case "adminmode": p.AdminOnly=enabled; case "sinprefijo":p.NoPrefix=enabled; case "anti-estado":p.AntiStatus=enabled } }
+			edit=func(p *groupPolicy){ switch s.name { case "adminmode": p.AdminOnly=enabled; case "sinprefijo":p.NoPrefix=enabled; case "anti-estado":p.AntiStatus=enabled; case "autosoli":p.AutoApprove=enabled } }
 		} else if arg!="" && arg!="status" { return reply("Uso: !"+s.name+" on|off") }
 	case "setprefix":
 		if arg=="reset" { edit=func(p *groupPolicy){p.Prefixes=nil} } else if len(fields)>0 {
@@ -197,6 +202,7 @@ func handlePolicyCommand(c *whatsmeow.Client,e *events.Message,s groupCommand) b
 	case "adminmode":return reply("Modo administradores: "+groupState(p.AdminOnly))
 	case "sinprefijo":return reply("Sin prefijo: "+groupState(p.NoPrefix))
 	case "anti-estado":return reply("Anti estados: "+groupState(p.AntiStatus))
+	case "autosoli":return reply("Aceptación automática: "+groupState(p.AutoApprove))
 	case "setprefix":return reply("Prefijos adicionales: "+strings.Join(p.Prefixes," "))
 	case "mute","unmute":return reply("Configuración de silencio guardada.")
 	case "restringir","permitir":return reply("Restringidos: "+strings.Join(p.Blocked,", "))
@@ -278,6 +284,38 @@ func HandleGroupEvent(c *whatsmeow.Client,e *events.GroupInfo) {
 			if _,err:=c.SendMessage(ctx,e.JID,&waProto.Message{ExtendedTextMessage:&waProto.ExtendedTextMessage{Text:&text,ContextInfo:&waProto.ContextInfo{MentionedJID:[]string{id.String()}}}});err!=nil{fmt.Printf("[ SPIDER-MD ] Saludo: %v\n",err)}
 		}
 	}
+}
+
+// RunGroupApprovals polls only groups where an administrator enabled autosoli.
+func RunGroupApprovals(ctx context.Context,c *whatsmeow.Client) {
+	ticker:=time.NewTicker(45*time.Second)
+	defer ticker.Stop()
+	for {
+		select {case <-ctx.Done():return;case <-ticker.C:}
+		policyMu.Lock()
+		data,err:=policyRead()
+		policyMu.Unlock()
+		if err!=nil{continue}
+		for chat,p:=range data {
+			if ctx.Err()!=nil{return}
+			if !p.AutoApprove{continue}
+			id,err:=types.ParseJID(chat);if err!=nil||id.Server!=types.GroupServer{continue}
+			approveGroupRequests(ctx,c,id)
+		}
+	}
+}
+
+func approveGroupRequests(parent context.Context,c *whatsmeow.Client,id types.JID) {
+	ctx,cancel:=context.WithTimeout(parent,25*time.Second);defer cancel()
+	info,err:=c.GetGroupInfo(ctx,id)
+	if err!=nil||info==nil||!groupHasAdmin(info,c.Store.GetJID(),c.Store.GetLID()){return}
+	pending,err:=c.GetGroupRequestParticipants(ctx,id)
+	if err!=nil{return}
+	targets:=[]types.JID{}
+	for _,r:=range pending{if !r.JID.IsEmpty(){targets=append(targets,r.JID);if len(targets)>=20{break}}}
+	if len(targets)==0{return}
+	current,err:=policyGet(id.String());if err!=nil||!current.AutoApprove{return}
+	if _,err:=c.UpdateGroupRequestParticipants(ctx,id,targets,whatsmeow.ParticipantChangeApprove);err!=nil{fmt.Printf("[ SPIDER-MD ] Solicitudes: %v\n",err)}
 }
 
 // Elaborado por: Sakura Chan
