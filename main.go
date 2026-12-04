@@ -292,6 +292,8 @@ func (b *spiderBot) handleEvent(raw any) {
 		}
 	case *events.KeepAliveTimeout:
 		fmt.Printf("%s[ SOCKET ] Tiempo de espera agotado (keepalive: %d).%s\n", style.yellow, evt.ErrorCount, style.reset)
+	case *events.GroupInfo:
+		pingcmd.HandleGroupEvent(b.client, evt)
 	case *events.Message:
 		if evt == nil || evt.Message == nil || evt.Info.IsFromMe || evt.Info.Timestamp.IsZero() || !evt.Info.Timestamp.After(b.startedAt) {
 			return
@@ -309,8 +311,9 @@ func (b *spiderBot) handleEvent(raw any) {
 		b.seenMu.Unlock()
 
 		receivedAt := time.Now()
+		if pingcmd.GroupGate(b.client, evt) { return }
 		handled := pingcmd.Handle(b.client, evt, receivedAt)
-		if !handled {
+		if !handled && !evt.Info.IsGroup {
 			handled = economiacmd.Handle(b.client, evt, receivedAt)
 		}
 		if handled {
