@@ -22,7 +22,7 @@ var rng = rand.New(rand.NewSource(time.Now().UnixNano()))
 type User struct { JID string; Wallet, Bank, XP, Level int64; Bio string }
 
 func CommandNames() []string {
-	return []string{"balance","bal","wallet","dinero","banco","bank","deposit","depositar","withdraw","retirar","pay","transferir","prestamo","préstamo","loan","prestamos","daily","work","trabajar","beg","mendigar","crime","rob","robar","hunt","cazar","mine","minar","pescar","fish","dig","excavar","talar","explorar","allw","workall","slots","coinflip","dice","shop","tienda","buy","comprar","sell","vender","inv","mochila","perfil","top","baltop","achievements","logros","missions","misiones","streak","coleccion","setbio","setedad","setcumple","setfoto","titulos","unlock","unlocks","use","usar","masmorra"}
+	return []string{"balance","bal","wallet","dinero","banco","bank","deposit","depositar","withdraw","retirar","pay","transferir","prestamo","préstamo","loan","prestamos","daily","work","trabajar","beg","mendigar","crime","slut","rob","robar","hunt","cazar","mine","minar","pescar","fish","dig","excavar","talar","explorar","allw","workall","slots","coinflip","dice","shop","tienda","buy","comprar","sell","vender","inv","mochila","perfil","top","baltop","achievements","logros","missions","misiones","streak","coleccion","setbio","setedad","setcumple","setfoto","titulos","unlock","unlocks","use","usar","masmorra"}
 }
 
 func Init(path string) error {
