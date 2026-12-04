@@ -51,7 +51,12 @@ var (
 	engineCache string
 	namePattern = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 	registerDynamic registrar
+	unregisterDynamic func(string)
 )
+
+func SetUnregister(fn func(string)) {
+	unregisterDynamic = fn
+}
 
 func RegisterCommands(register registrar) {
 	if register == nil { return }
@@ -109,6 +114,9 @@ func handleNSH(client *whatsmeow.Client, ev *events.Message, _ time.Time) bool {
 		for _, item := range games { if item.Command != game.Command { next = append(next, item) } }
 		if err := writeGames(next); err != nil { return sendText(client, ev, "❌ No se pudo actualizar el registro: "+err.Error()) }
 		_ = os.Remove(filepath.Join(rootDir, game.File))
+		if unregisterDynamic != nil {
+			unregisterDynamic(game.Command)
+		}
 		return sendText(client, ev, strings.Join([]string{"✅ *JUEGO ELIMINADO*", "", "🎮 "+game.Title, "🕷️ SPIDER-MD · DESARROLLO"}, nl()))
 	case "actualizar", "update", "refresh":
 		valid := make([]savedGame, 0, len(games))
