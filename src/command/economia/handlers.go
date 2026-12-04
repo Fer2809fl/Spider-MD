@@ -106,3 +106,7 @@ func HandlerFor(name string) CommandHandler {
 func HandlePt(c *whatsmeow.Client, ev *events.Message, at time.Time) bool {
 	return handleCommand(c, ev, at, "pt")
 }
+
+func HandleHistorial(c *whatsmeow.Client, ev *events.Message, at time.Time) bool {
+	return handleCommand(c, ev, at, "historial")
+}
