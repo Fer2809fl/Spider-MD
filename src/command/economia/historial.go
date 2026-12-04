@@ -2,7 +2,6 @@ package economia
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 	"time"
