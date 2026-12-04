@@ -22,7 +22,7 @@ var rng = rand.New(rand.NewSource(time.Now().UnixNano()))
 type User struct { JID string; Wallet, Bank, XP, Level int64; Bio string }
 
 func CommandNames() []string {
-	return []string{"balance","bal","wallet","dinero","banco","bank","deposit","depositar","withdraw","retirar","pay","transferir","pt","prestamo","préstamo","loan","prestamos","daily","work","trabajar","beg","mendigar","crime","slut","rob","robar","hunt","cazar","mine","minar","pescar","fish","dig","excavar","talar","explorar","allw","workall","slots","coinflip","dice","shop","tienda","buy","comprar","sell","vender","inv","mochila","perfil","top","baltop","achievements","logros","missions","misiones","streak","coleccion","setbio","setedad","setcumple","setfoto","titulos","unlock","unlocks","use","usar","masmorra"}
+	return []string{"balance","bal","wallet","dinero","banco","bank","deposit","depositar","withdraw","retirar","pay","transferir","pt","historial","prestamo","préstamo","loan","prestamos","daily","work","trabajar","beg","mendigar","crime","slut","rob","robar","hunt","cazar","mine","minar","pescar","fish","dig","excavar","talar","explorar","allw","workall","slots","coinflip","dice","shop","tienda","buy","comprar","sell","vender","inv","mochila","perfil","top","baltop","achievements","logros","missions","misiones","streak","coleccion","setbio","setedad","setcumple","setfoto","titulos","unlock","unlocks","use","usar","masmorra"}
 }
 
 func Init(path string) error {
@@ -98,9 +98,10 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 	if strings.ContainsAny(body[:1],"!#./"){body=strings.TrimSpace(body[1:])}
 	f:=strings.Fields(body);if len(f)==0{return false}
 	cmd:=strings.ToLower(f[0]);args:=f[1:];jid:=ev.Info.Sender.ToNonAD().String()
-	aliases:=map[string]string{"bal":"balance","wallet":"balance","dinero":"balance","bank":"banco","depositar":"deposit","retirar":"withdraw","pay":"pay","transferir":"pay","pt":"pt","préstamo":"prestamo","loan":"prestamo","prestamos":"prestamo","daily":"daily","work":"work","trabajar":"work","beg":"beg","mendigar":"beg","crime":"crime","slut":"slut","robar":"rob","rob":"rob","hunt":"hunt","cazar":"hunt","mine":"minar","minar":"minar","pescar":"pescar","fish":"pescar","dig":"dig","excavar":"dig","talar":"talar","explorar":"explorar","allw":"allw","workall":"allw","slots":"slots","coinflip":"coinflip","dice":"dice","shop":"shop","tienda":"shop","buy":"buy","comprar":"buy","sell":"sell","vender":"sell","inv":"mochila","mochila":"mochila","perfil":"perfil","top":"top","baltop":"baltop","achievements":"achievements","logros":"achievements","missions":"missions","misiones":"missions","streak":"streak","coleccion":"coleccion","setbio":"setbio","setedad":"setedad","setcumple":"setcumple","setfoto":"setfoto","titulos":"titulos","unlock":"unlocks","unlocks":"unlocks","use":"use","usar":"use","masmorra":"masmorra"}
+	aliases:=map[string]string{"bal":"balance","wallet":"balance","dinero":"balance","bank":"banco","depositar":"deposit","retirar":"withdraw","pay":"pay","transferir":"pay","pt":"pt","historial":"historial","préstamo":"prestamo","loan":"prestamo","prestamos":"prestamo","daily":"daily","work":"work","trabajar":"work","beg":"beg","mendigar":"beg","crime":"crime","slut":"slut","robar":"rob","rob":"rob","hunt":"hunt","cazar":"hunt","mine":"minar","minar":"minar","pescar":"pescar","fish":"pescar","dig":"dig","excavar":"dig","talar":"talar","explorar":"explorar","allw":"allw","workall":"allw","slots":"slots","coinflip":"coinflip","dice":"dice","shop":"shop","tienda":"shop","buy":"buy","comprar":"buy","sell":"sell","vender":"sell","inv":"mochila","mochila":"mochila","perfil":"perfil","top":"top","baltop":"baltop","achievements":"achievements","logros":"achievements","missions":"missions","misiones":"missions","streak":"streak","coleccion":"coleccion","setbio":"setbio","setedad":"setedad","setcumple":"setcumple","setfoto":"setfoto","titulos":"titulos","unlock":"unlocks","unlocks":"unlocks","use":"use","usar":"use","masmorra":"masmorra"}
 	if forced != "" { cmd = forced } else if v,ok:=aliases[cmd];ok{cmd=v}else{return false}
 	if cmd == "pt" { return engine.paymentPreview(c, ev) }
+	if cmd == "historial" { return engine.history(c, ev, jid, at) }
 	u,err:=engine.user(jid);if err!=nil{return reply(c,ev,"「❌」 No pude cargar tu perfil económico.")}
 	switch cmd {
 	case "balance":
@@ -114,6 +115,7 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 		amount,ok:=parseAmount(args[0],available);if !ok||amount>available{return reply(c,ev,"「🏦」 Saldo insuficiente o cantidad inválida. Disponible: "+money(available))}
 		if dir=="deposit"{err=engine.change(jid,-amount,amount,0)}else{err=engine.change(jid,amount,-amount,0)}
 		if err!=nil{return reply(c,ev,"No se pudo mover el dinero: "+err.Error())}
+		_ = engine.ledger(jid,jid,amount,dir,"Movimiento interno entre wallet y banco")
 		return reply(c,ev,"「🏦」 *"+strings.ToUpper(dir)+" EXITOSO*\n\n💵 Cantidad: "+money(amount)+"\n👛 Wallet: "+money(u.Wallet+map[bool]int64{true:-amount,false:amount}[dir=="deposit"])+"\n🏦 Banco: "+money(u.Bank+map[bool]int64{true:amount,false:-amount}[dir=="deposit"]))
 	case "pay":
 		if len(args)<2{return reply(c,ev,"「💸」 *PAY*\nUso: .pay número <cantidad> o responde al mensaje: .pay <cantidad>")}
@@ -304,6 +306,7 @@ func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u Use
 		if err = tx.Commit(); err != nil {
 			return reply(c, ev, "No se pudo confirmar el abono.")
 		}
+		_ = e.ledger(jid, "SPIDER-MD", amount, "loan_payment", "Abono de préstamo")
 		message := fmt.Sprintf(
 			"╭─「 PAGO DE PRÉSTAMO 」\n│ %s\n│\n│ ✓ Abono realizado\n│ Cantidad: %s\n│ Deuda restante: %s\n╰────────────────────",
 			jidNumber(jid), money(amount), money(left-amount),
@@ -355,6 +358,7 @@ func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u Use
 	if err = tx.Commit(); err != nil {
 		return reply(c, ev, "No se pudo confirmar el préstamo.")
 	}
+	_ = e.ledger("SPIDER-MD", jid, amount, "loan_received", "Préstamo recibido")
 	message := fmt.Sprintf(
 		"╭─「 PRÉSTAMO APROBADO 」\n│ +%s\n│\n│ ✓ Solicitud aprobada\n│ Capital: %s\n│ Total con interés: %s\n│ Interés: 10%%\n│ Plazo: %d días\n│ Vence: %s\n╰────────────────────",
 		money(amount), money(amount), money(total), term, time.Now().Add(time.Duration(term)*24*time.Hour).Format("02/01/2006"),
@@ -368,7 +372,7 @@ func (e *Engine) earn(c *whatsmeow.Client,ev *events.Message,jid,cmd string)bool
 	rewards:=map[string][2]int64{"daily":{500,1200},"work":{250,800},"beg":{10,180},"crime":{300,1200},"slut":{100,700},"rob":{100,900},"hunt":{80,450},"minar":{90,500},"pescar":{60,350},"dig":{50,400},"talar":{80,420},"explorar":{120,700},"allw":{900,2500}}
 	r:=rewards[cmd];gain:=r[0]+rng.Int63n(r[1]-r[0]+1);xp:=int64(20+rng.Intn(80))
 	if cmd=="crime"||cmd=="rob"{if rng.Intn(100)<42{u,_:=e.user(jid);loss:=min64(u.Wallet,int64(50+rng.Intn(250)));gain=-loss}}
-	if err=e.change(jid,gain,0,xp);err!=nil{return reply(c,ev,"No se pudo guardar la recompensa.")};_ = e.setCooldown(jid,cmd)
+	if err=e.change(jid,gain,0,xp);err!=nil{return reply(c,ev,"No se pudo guardar la recompensa.")};if gain>=0{_ = e.ledger("SYSTEM",jid,gain,"earn:"+cmd,strings.ToUpper(cmd))}else{_ = e.ledger(jid,"SYSTEM",-gain,"earn_loss:"+cmd,strings.ToUpper(cmd))};_ = e.setCooldown(jid,cmd)
 	word:=map[string]string{"daily":"RECOMPENSA DIARIA","work":"TRABAJO","beg":"MENDIGAR","crime":"CRIMEN","slut":"SLUT","rob":"ROBO","hunt":"CAZA","minar":"MINERÍA","pescar":"PESCA","dig":"EXCAVACIÓN","talar":"TALA","explorar":"EXPLORACIÓN","allw":"ALL WORK"}[cmd]
 	return reply(c,ev,fmt.Sprintf("「💰」 *%s*\n\n➥ Resultado: %s\n✨ Experiencia: +%s XP\n💵 Wallet: %s",word,money(gain),commas(xp),money(mustWallet(e,jid))))
 }
@@ -379,7 +383,7 @@ func (e *Engine) game(c *whatsmeow.Client,ev *events.Message,jid string,u User,c
 	win:=rng.Intn(100)<48
 	if cmd=="coinflip"{win=rng.Intn(2)==0};if cmd=="dice"{win=rng.Intn(6)+1>=4}
 	delta:=-bet;if win{delta=bet}
-	if err:=e.change(jid,delta,0,10);err!=nil{return reply(c,ev,"No se pudo guardar el resultado.")}
+	if err:=e.change(jid,delta,0,10);err!=nil{return reply(c,ev,"No se pudo guardar el resultado.")};if delta>=0{_ = e.ledger("SYSTEM",jid,delta,"game:"+cmd,"Ganancia en "+cmd)}else{_ = e.ledger(jid,"SYSTEM",-delta,"game:"+cmd,"Apuesta perdida en "+cmd)}
 	result:="Perdiste";if win{result="¡Ganaste!"}
 	return reply(c,ev,fmt.Sprintf("「🎲」 *%s*\n%s\nApuesta: %s\nResultado: %s\nWallet: %s",strings.ToUpper(cmd),result,money(bet),map[bool]string{true:"GANANCIA",false:"PÉRDIDA"}[win],money(mustWallet(e,jid))))
 }
@@ -388,10 +392,57 @@ func (e *Engine) items(c *whatsmeow.Client,ev *events.Message,jid string,u User,
 	if len(args)==0{return reply(c,ev,"Uso: ."+cmd+" <lucky_potion|shield|mystery_box> [cantidad]")}
 	item:=strings.ToLower(args[0]);price:=map[string]int64{"lucky_potion":500,"shield":800,"mystery_box":1200}[item];if price==0{return reply(c,ev,"Objeto no disponible. Usa .shop.")}
 	qty:=int64(1);if len(args)>1{qty,_=strconv.ParseInt(args[1],10,64)};if qty<1||qty>100{return reply(c,ev,"Cantidad inválida.")}
-	if cmd=="sell"{var owned int64;_ = e.db.QueryRow(`SELECT quantity FROM economy_inventory WHERE jid=? AND item=?`,jid,item).Scan(&owned);if owned<qty{return reply(c,ev,"No tienes suficientes objetos.")};value:=price*qty*6/10;tx,_:=e.db.Begin();_,err:=tx.Exec(`UPDATE economy_inventory SET quantity=quantity-? WHERE jid=? AND item=?`,qty,jid,item);if err==nil{_,err=tx.Exec(`UPDATE economy_users SET wallet=wallet+? WHERE jid=?`,value,jid)};if err!=nil{tx.Rollback();return reply(c,ev,"Venta cancelada.")};_ = tx.Commit();return reply(c,ev,"「💰」 Venta realizada\nObjeto: "+item+" ×"+strconv.FormatInt(qty,10)+"\nRecibiste: "+money(value))}
+	if cmd=="sell"{var owned int64;_ = e.db.QueryRow(`SELECT quantity FROM economy_inventory WHERE jid=? AND item=?`,jid,item).Scan(&owned);if owned<qty{return reply(c,ev,"No tienes suficientes objetos.")};value:=price*qty*6/10;tx,_:=e.db.Begin();_,err:=tx.Exec(`UPDATE economy_inventory SET quantity=quantity-? WHERE jid=? AND item=?`,qty,jid,item);if err==nil{_,err=tx.Exec(`UPDATE economy_users SET wallet=wallet+? WHERE jid=?`,value,jid)};if err!=nil{tx.Rollback();return reply(c,ev,"Venta cancelada.")};_ = tx.Commit();_ = e.ledger("SYSTEM",jid,value,"sell","Venta de "+item+" ×"+strconv.FormatInt(qty,10));return reply(c,ev,"「💰」 Venta realizada\nObjeto: "+item+" ×"+strconv.FormatInt(qty,10)+"\nRecibiste: "+money(value))}
 	total:=price*qty;if total>u.Wallet{return reply(c,ev,"Saldo insuficiente. Wallet: "+money(u.Wallet))}
-	tx,err:=e.db.Begin();if err!=nil{return reply(c,ev,"Compra cancelada.")};_,err=tx.Exec(`UPDATE economy_users SET wallet=wallet-? WHERE jid=? AND wallet>=?`,total,jid,total);if err==nil{_,err=tx.Exec(`INSERT INTO economy_inventory(jid,item,quantity) VALUES(?,?,?) ON CONFLICT(jid,item) DO UPDATE SET quantity=quantity+excluded.quantity`,jid,item,qty)};if err!=nil{tx.Rollback();return reply(c,ev,"Compra cancelada.")};_ = tx.Commit();return reply(c,ev,"「🛒」 Compra exitosa\n"+item+" ×"+strconv.FormatInt(qty,10)+"\nPagaste: "+money(total))
+	tx,err:=e.db.Begin();if err!=nil{return reply(c,ev,"Compra cancelada.")};_,err=tx.Exec(`UPDATE economy_users SET wallet=wallet-? WHERE jid=? AND wallet>=?`,total,jid,total);if err==nil{_,err=tx.Exec(`INSERT INTO economy_inventory(jid,item,quantity) VALUES(?,?,?) ON CONFLICT(jid,item) DO UPDATE SET quantity=quantity+excluded.quantity`,jid,item,qty)};if err!=nil{tx.Rollback();return reply(c,ev,"Compra cancelada.")};_ = tx.Commit();_ = e.ledger(jid,"SYSTEM",total,"buy","Compra de "+item+" ×"+strconv.FormatInt(qty,10));return reply(c,ev,"「🛒」 Compra exitosa\n"+item+" ×"+strconv.FormatInt(qty,10)+"\nPagaste: "+money(total))
 }
+
+func (e *Engine) history(c *whatsmeow.Client, ev *events.Message, jid string, at time.Time) bool {
+	now := at.In(time.Local)
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	end := start.AddDate(0, 0, 1)
+	rows, err := e.db.Query(`SELECT from_jid,to_jid,amount,kind,note,created_at FROM economy_ledger WHERE (from_jid=? OR to_jid=?) AND created_at>=? AND created_at<? ORDER BY created_at ASC,id ASC`, jid, jid, start.Unix(), end.Unix())
+	if err != nil { return reply(c, ev, "「❌」 No se pudo consultar tu historial.") }
+	defer rows.Close()
+	var lines []string
+	var income, expense int64
+	for rows.Next() {
+		var from, to, kind, note string
+		var amount, created int64
+		if err := rows.Scan(&from, &to, &amount, &kind, &note, &created); err != nil { continue }
+		timeLabel := time.Unix(created, 0).In(time.Local).Format("15:04")
+		label := strings.ToUpper(strings.ReplaceAll(kind, "_", " "))
+		switch {
+		case from == jid && to == jid:
+			lines = append(lines, fmt.Sprintf("│ %s  ↔️ %s · %s", timeLabel, label, money(amount)))
+		case to == jid:
+			income += amount
+			lines = append(lines, fmt.Sprintf("│ %s  🟢 +%s · %s", timeLabel, money(amount), label))
+		case from == jid:
+			expense += amount
+			lines = append(lines, fmt.Sprintf("│ %s  🔴 -%s · %s", timeLabel, money(amount), label))
+		}
+		if strings.TrimSpace(note) != "" { lines[len(lines)-1] += "\n│     " + note }
+	}
+	if err := rows.Err(); err != nil { return reply(c, ev, "「❌」 No se pudo leer todo tu historial.") }
+	u, err := e.user(jid)
+	if err != nil { return reply(c, ev, "「❌」 No se pudo cargar tu saldo.") }
+	var b strings.Builder
+	fmt.Fprintf(&b, "╭━━━〔 🕷️ SPIDER-MD 〕━━━╮\n")
+	fmt.Fprintf(&b, "┃       HISTORIAL DIARIO       ┃\n")
+	fmt.Fprintf(&b, "╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n")
+	fmt.Fprintf(&b, "📅 Fecha: %s\n👤 Usuario: @%s\n\n", now.Format("02/01/2006"), jidNumber(jid))
+	fmt.Fprintf(&b, "🟢 Ingresos: %s\n🔴 Gastos: %s\n💰 Balance del día: %s\n", money(income), money(expense), money(income-expense))
+	fmt.Fprintf(&b, "👛 Wallet: %s\n🏦 Banco: %s\n💎 Total: %s\n", money(u.Wallet), money(u.Bank), money(u.Wallet+u.Bank))
+	b.WriteString("\n┏━━〔 MOVIMIENTOS DEL DÍA 〕\n")
+	if len(lines) == 0 { b.WriteString("┃ Aún no hay transacciones registradas hoy.\n") } else {
+		for _, line := range lines { b.WriteString(line); b.WriteByte('\n') }
+	}
+	b.WriteString("╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n")
+	b.WriteString("       SPIDER-MD · ECONOMY SYSTEM")
+	return reply(c, ev, b.String())
+}
+
 func (e *Engine) ranking(c *whatsmeow.Client,ev *events.Message,cmd string)bool{
 	order:="wallet+bank";if cmd=="top"{order="xp"}
 	rows,err:=e.db.Query("SELECT jid,wallet,bank,xp,level FROM economy_users ORDER BY "+order+" DESC LIMIT 10");if err!=nil{return reply(c,ev,"No se pudo generar el ranking.")};defer rows.Close();var b strings.Builder;b.WriteString("「🏆」 *"+strings.ToUpper(cmd)+" TOP 10*\n");i:=0;for rows.Next(){var j string;var w,ba,xp,l int64;_ = rows.Scan(&j,&w,&ba,&xp,&l);i++;v:=money(w+ba);if cmd=="top"{v=commas(xp)+" XP"};fmt.Fprintf(&b,"\n%d. @%s — %s",i,jidNumber(j),v)};if i==0{b.WriteString("\nAún no hay usuarios.")};return reply(c,ev,b.String())
