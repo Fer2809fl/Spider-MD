@@ -13,6 +13,7 @@ import (
 	"go.mau.fi/whatsmeow"
 	waProto "go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types/events"
+	"github.com/Fer2809fl/Spider-MD/src/identity"
 )
 
 type Engine struct { db *sql.DB }
@@ -88,7 +89,7 @@ func (e *Engine) ledger(from,to string,amount int64,kind,note string) error {
 	_,err:=e.db.Exec(`INSERT INTO economy_ledger(from_jid,to_jid,amount,kind,note,created_at) VALUES(?,?,?,?,?,?)`,from,to,amount,kind,note,time.Now().Unix());return err
 }
 
-func jidNumber(j string)string{p:=strings.Split(j,"@")[0];return p}
+func jidNumber(j string)string{return identity.NormalizeString(j)}
 
 
 func min64(a,b int64)int64{if a<b{return a};return b}
