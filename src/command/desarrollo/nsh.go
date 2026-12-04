@@ -237,7 +237,21 @@ Toca la pantalla del juego y utiliza los controles táctiles."}
 		MessageType:&messageType, UnifiedResponse:&waAICommon.AIRichResponseUnifiedResponse{Data:encoded},
 		ContextInfo:&waProto.ContextInfo{ForwardingScore:&score,IsForwarded:&forwarded,ForwardedAiBotMessageInfo:&waAICommon.ForwardedAIBotMessageInfo{BotJID:&botJID},ForwardOrigin:&origin},
 	}}
-	out:=&waProto.Message{MessageContextInfo:&waProto.MessageContextInfo{},BotForwardedMessage:&waProto.FutureProofMessage{Message:rich}}
+	disclaimer := "SPIDER POCKET"
+	botResponseID := responseID
+	version := int32(2)
+	out:=&waProto.Message{
+		MessageContextInfo:&waProto.MessageContextInfo{
+			DeviceListMetadata:&waProto.DeviceListMetadata{},
+			DeviceListMetadataVersion:&version,
+			BotMetadata:&waAICommon.BotMetadata{
+				MessageDisclaimerText:&disclaimer,
+				BotResponseID:&botResponseID,
+				RichResponseSourcesMetadata:&waAICommon.BotSourcesMetadata{},
+			},
+		},
+		BotForwardedMessage:&waProto.FutureProofMessage{Message:rich},
+	}
 	ctx,cancel:=context.WithTimeout(context.Background(),45*time.Second); defer cancel()
 	_,err=client.SendMessage(ctx,ev.Info.Chat,out)
 	return err
