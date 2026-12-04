@@ -64,6 +64,9 @@ func main() {
 	if err := economiacmd.Init(dbPath); err != nil {
 		fatal("No se pudo inicializar la economía: %v", err)
 	}
+	for _, name := range economiacmd.CommandNames() {
+		pingcmd.Register(name, "Comando del sistema de economía.", economiacmd.Handle)
+	}
 
 	device, err := container.GetFirstDevice(ctx)
 	if err != nil {
