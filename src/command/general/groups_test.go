@@ -58,4 +58,5 @@ func TestGroupRegistrations(t *testing.T) {
 	}
 }
 
-// Elaborado por: Lou-Nyx (https://github.com/Lou-Nyx)
+// Elaborado por: Sakura Chan
+// (https://github.com/Lou-Nyx)
