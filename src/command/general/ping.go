@@ -82,7 +82,7 @@ func handlePing(client *whatsmeow.Client, evt *events.Message, receivedAt time.T
 
 func categoryFor(name string) string {
 	switch strings.ToLower(name) {
-	case "balance", "bal", "wallet", "dinero", "banco", "bank", "deposit", "depositar", "withdraw", "retirar", "pay", "transferir", "pt", "historial", "prestamo", "préstamo", "loan", "prestamos":
+	case "balance", "bal", "wallet", "dinero", "banco", "bank", "deposit", "depositar", "withdraw", "retirar", "pay", "transferir", "pt", "historial", "history", "movimientos", "transacciones", "prestamo", "préstamo", "loan", "prestamos":
 		return "Economía / Finanzas"
 	case "daily", "work", "trabajar", "beg", "mendigar", "crime", "slut", "rob", "robar", "hunt", "cazar", "mine", "minar", "pescar", "fish", "dig", "excavar", "talar", "explorar", "allw", "workall":
 		return "Economía / Trabajos"
