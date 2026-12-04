@@ -107,19 +107,23 @@ func handleMenu(client *whatsmeow.Client, evt *events.Message, receivedAt time.T
 	})
 
 	var builder strings.Builder
-	builder.WriteString("╭─「 SPIDER-MD / MENU 」\n")
-	builder.WriteString("│ COMANDOS DISPONIBLES\n")
+	fmt.Fprintf(&builder, "╭━━━〔 🕷️ SPIDER-MD 〕━━━╮\n")
+	builder.WriteString("┃       COMMAND CENTER       ┃\n")
+	fmt.Fprintf(&builder, "┃  %d comandos disponibles  ┃\n", len(commands))
+	builder.WriteString("╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n")
+	builder.WriteString("  ✦ Prefijos: !  #  .  /\n")
+	builder.WriteString("  ✦ Escribe el comando con cualquier prefijo.\n")
+
 	lastCategory := ""
 	for _, command := range commands {
 		if command.Category != lastCategory {
 			lastCategory = command.Category
-			fmt.Fprintf(&builder, "│\n│ ━━ %s ━━\n", strings.ToUpper(lastCategory))
+			builder.WriteString("\n┏━━〔 " + strings.ToUpper(lastCategory) + " 〕\n")
 		}
-		fmt.Fprintf(&builder, "│\n│ • %s\n│   %s\n", command.Name, command.Description)
+		fmt.Fprintf(&builder, "┃  ✧ !%s\n┃     %s\n", command.Name, command.Description)
 	}
-	builder.WriteString("│\n│ PREFIJOS: !  #  .  /\n")
-	builder.WriteString("│ Usa !<comando> para ejecutar\n")
-	builder.WriteString("╰────────────────────")
+	builder.WriteString("\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n")
+	builder.WriteString("       POWERED BY SPIDER-MD")
 	return sendReply(client, evt, builder.String())
 }
 
