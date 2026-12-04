@@ -23,7 +23,7 @@ func HandleHistorial(c *whatsmeow.Client, ev *events.Message, at time.Time) bool
 	if engine == nil || ev == nil || ev.Message == nil || ev.Info.IsFromMe {
 		return false
 	}
-	jid := identity.ResolvePN(context.Background(), c, ev.Info.Sender).String()
+	jid := identity.ResolveSender(context.Background(), c, ev).String()
 	return engine.historyCard(c, ev, jid, at)
 }
 
