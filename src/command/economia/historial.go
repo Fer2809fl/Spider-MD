@@ -43,7 +43,11 @@ func historialItem(kind, note, from, to, jid string, amount int64) (string, bool
 	case kind == "loan_received":
 		label, incoming = "PRÉSTAMO RECIBIDO", true
 	case kind == "loan_given":
-		label, outgoing = "PRÉSTAMO ENVIADO", true
+		if from == jid {
+			label, outgoing = "PRÉSTAMO ENVIADO", true
+		} else {
+			label, incoming = "PRÉSTAMO RECIBIDO", true
+		}
 	case kind == "loan_payment":
 		label, outgoing = "PRÉSTAMO PAGADO", true
 	case kind == "transfer":
