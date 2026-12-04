@@ -37,6 +37,9 @@ type spiderBot struct {
 	connected   chan struct{}
 	loggedOut   chan struct{}
 	connectedOnce sync.Once
+	startedAt time.Time
+	seenMu sync.Mutex
+	seenMessages map[string]struct{}
 }
 
 func main() {
@@ -85,11 +88,13 @@ func main() {
 		fmt.Println(style.green + "[ SESSION ] Sesión guardada encontrada. Se reconectará automáticamente." + style.reset)
 	}
 
-	client := whatsmeow.NewClient(device, waLog.Stdout("SPIDER-WA", "WARN", true))
+	client := whatsmeow.NewClient(device, waLog.Stdout("SPIDER-WA", "ERROR", true))
 	bot := &spiderBot{
 		client:    client,
 		connected: make(chan struct{}, 1),
 		loggedOut: make(chan struct{}, 1),
+		startedAt: time.Now(),
+		seenMessages: make(map[string]struct{}),
 	}
 	client.AddEventHandler(bot.handleEvent)
 
@@ -288,10 +293,28 @@ func (b *spiderBot) handleEvent(raw any) {
 	case *events.KeepAliveTimeout:
 		fmt.Printf("%s[ SOCKET ] Tiempo de espera agotado (keepalive: %d).%s\n", style.yellow, evt.ErrorCount, style.reset)
 	case *events.Message:
+		if evt == nil || evt.Message == nil || evt.Info.IsFromMe || evt.Info.Timestamp.IsZero() || !evt.Info.Timestamp.After(b.startedAt) {
+			return
+		}
+		messageID := strings.TrimSpace(evt.Info.ID)
+		if messageID == "" {
+			return
+		}
+		b.seenMu.Lock()
+		if _, exists := b.seenMessages[messageID]; exists {
+			b.seenMu.Unlock()
+			return
+		}
+		b.seenMessages[messageID] = struct{}{}
+		b.seenMu.Unlock()
+
 		receivedAt := time.Now()
-		fmt.Printf("%s[ MESSAGE ] Mensaje entrante de %s en %s%s\n", style.cyan, evt.Info.Sender.String(), evt.Info.Chat.String(), style.reset)
-		if !pingcmd.Handle(b.client, evt, receivedAt) {
-			economiacmd.Handle(b.client, evt, receivedAt)
+		handled := pingcmd.Handle(b.client, evt, receivedAt)
+		if !handled {
+			handled = economiacmd.Handle(b.client, evt, receivedAt)
+		}
+		if handled {
+			fmt.Printf("%s[ COMMAND ] %s en %s%s\n", style.cyan, evt.Info.Sender.String(), evt.Info.Chat.String(), style.reset)
 		}
 	}
 }
