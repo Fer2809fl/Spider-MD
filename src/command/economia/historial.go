@@ -110,8 +110,8 @@ func (e *Engine) historyCard(c *whatsmeow.Client, ev *events.Message, jid string
 			MessageVersion:    &version,
 			ContextInfo: &waProto.ContextInfo{
 				StanzaID:    &ev.Info.ID,
-				Participant: stringPointer(ev.Info.Sender.String()),
-				RemoteJID:   stringPointer(ev.Info.Chat.String()),
+				Participant: strptr(ev.Info.Sender.String()),
+				RemoteJID:   strptr(ev.Info.Chat.String()),
 			},
 		},
 	}
