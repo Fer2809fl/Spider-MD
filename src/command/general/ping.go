@@ -17,12 +17,24 @@ type CommandHandler func(*whatsmeow.Client, *events.Message, time.Time) bool
 var commandHandlers = map[string]CommandHandler{}
 
 func Register(name string, description string, handler CommandHandler) {
+	RegisterWithCategory(name, description, categoryFor(name), handler)
+}
+
+func RegisterWithCategory(name string, description string, category string, handler CommandHandler) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" || handler == nil {
 		return
 	}
 	commandHandlers[name] = handler
-	registerCommandInfo(name, description, categoryFor(name))
+	registerCommandInfo(name, description, category)
+}
+
+func Unregister(name string) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	delete(commandHandlers, name)
+	commandInfoMu.Lock()
+	delete(commandInfo, name)
+	commandInfoMu.Unlock()
 }
 
 func init() {

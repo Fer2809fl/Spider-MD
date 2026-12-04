@@ -1,6 +1,7 @@
 package economia
 
 import (
+ "context"
  "database/sql"
  "fmt"
  "strconv"
@@ -8,6 +9,8 @@ import (
  "time"
  "go.mau.fi/whatsmeow"
  "go.mau.fi/whatsmeow/types/events"
+ "go.mau.fi/whatsmeow/types"
+ "github.com/Fer2809fl/Spider-MD/src/identity"
 )
 
 const PrestamoDescription = "Solicita, envía, consulta y paga préstamos del sistema Spider-MD."
@@ -34,12 +37,12 @@ func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u Use
 			return reply(c, ev, "Para prestar dinero, menciona a la persona con @ o responde a uno de sus mensajes.\nUso: .prestamo <cantidad> <días>")
 		}
 		target = strings.TrimSpace(target)
-		if !strings.Contains(target, "@") {
-			target = strings.TrimPrefix(target, "+") + "@s.whatsapp.net"
-		}
-		target = strings.TrimSuffix(target, "@lid")
+		if !strings.Contains(target, "@") { targetJID := identity.PhoneJID(strings.TrimPrefix(target, "+")); target = targetJID.String() } else if strings.HasSuffix(target, "@lid") { raw := strings.TrimSuffix(target, "@lid"); target = identity.ResolvePN(context.Background(), c, types.JID{User: strings.SplitN(raw, ":", 2)[0], Server: types.HiddenUserServer}).String() }
 		if target == jid {
 			return reply(c, ev, "No puedes prestarte dinero a ti mismo.")
+		}
+		if strings.HasSuffix(target, "@lid") {
+			return reply(c, ev, "No pude convertir el LID del destinatario a su JID de teléfono. Menciónalo desde un grupo donde WhatsApp muestre su identidad o usa su JID PN.")
 		}
 		amount, ok := parseAmount(args[0], 2000000)
 		if !ok || amount < 100 || amount > 2000000 {
@@ -81,8 +84,7 @@ func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u Use
 		if err = tx.Commit(); err != nil {
 			return reply(c, ev, "No se pudo confirmar el préstamo.")
 		}
-		number := jidNumber(target)
-		message := fmt.Sprintf("「🕷️」 *SPIDER-MD · PRÉSTAMO*\n\n💵 Valor: %s\n👤 Préstamo a: +%s\n📅 Plazo: %d días\n\n「✅」 Préstamo confirmado.", money(amount), number, days)
+		message := fmt.Sprintf("「🕷️」 *SPIDER-MD · PRÉSTAMO*\n\n💵 Valor: %s\n👤 Préstamo a: %s\n📅 Plazo: %d días\n\n「✅」 Préstamo confirmado.", money(amount), target, days)
 		return reply(c, ev, message)
 	}
 	if len(args) == 0 || strings.EqualFold(args[0], "estado") {

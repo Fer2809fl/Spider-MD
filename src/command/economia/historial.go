@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
-	waProto "go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types/events"
+	"github.com/Fer2809fl/Spider-MD/src/identity"
 )
 
 const (
@@ -23,7 +23,7 @@ func HandleHistorial(c *whatsmeow.Client, ev *events.Message, at time.Time) bool
 	if engine == nil || ev == nil || ev.Message == nil || ev.Info.IsFromMe {
 		return false
 	}
-	jid := ev.Info.Sender.ToNonAD().String()
+	jid := identity.ResolveSender(context.Background(), c, ev).String()
 	return engine.historyCard(c, ev, jid, at)
 }
 
@@ -68,13 +68,13 @@ func historialItem(kind, note, from, to, jid string, amount int64) (string, bool
 	if note != "" && !strings.EqualFold(note, label) {
 		label += " · " + strings.TrimSpace(note)
 	}
-	prefix := "↔️"
+	mark := "↔️"
 	if incoming {
-		prefix = "🟢"
+		mark = "🟢"
 	} else if outgoing {
-		prefix = "🔴"
+		mark = "🔴"
 	}
-	return fmt.Sprintf("%s %s\n   Cantidad: %s", prefix, label, money(amount)), incoming, outgoing
+	return fmt.Sprintf("%s *%s*\n   Cantidad: %s", mark, label, money(amount)), incoming, outgoing
 }
 
 func (e *Engine) historyCard(c *whatsmeow.Client, ev *events.Message, jid string, at time.Time) bool {
@@ -89,8 +89,11 @@ func (e *Engine) historyCard(c *whatsmeow.Client, ev *events.Message, jid string
 
 	var details strings.Builder
 	var income, expense int64
-	var count int32
-	details.WriteString("SPIDER-MD · DETALLE DE MOVIMIENTOS\n")
+	var count int
+	fmt.Fprintf(&details, "╭─「 🕷️ SPIDER-MD · HISTORIAL 」\n│ PEDIDO N.º SPIDER-%s-%s\n│ Fecha: %s\n│ Usuario: %s\n╰────────────────────\n",
+		now.Format("20060102"), jidNumber(jid), now.Format("02/01/2006"), jidNumber(jid))
+	details.WriteString("\n🛍️ *ARTÍCULOS / MOVIMIENTOS DEL DÍA*\n")
+
 	for rows.Next() {
 		var from, to, kind, note string
 		var amount, created int64
@@ -100,7 +103,7 @@ func (e *Engine) historyCard(c *whatsmeow.Client, ev *events.Message, jid string
 		count++
 		item, incoming, outgoing := historialItem(kind, note, from, to, jid, amount)
 		hour := time.Unix(created, 0).In(time.Local).Format("15:04")
-		fmt.Fprintf(&details, "\n\n━━━━━━━━━━━━━━━━\n%s\nHora: %s", item, hour)
+		fmt.Fprintf(&details, "\n\n┌─ ARTÍCULO %02d\n%s\n   Hora: %s\n└────────────────", count, item, hour)
 		if incoming {
 			income += amount
 		}
@@ -112,7 +115,7 @@ func (e *Engine) historyCard(c *whatsmeow.Client, ev *events.Message, jid string
 		return reply(c, ev, "「❌」 No se pudo leer todo tu historial.")
 	}
 	if count == 0 {
-		details.WriteString("\n\nNo hay movimientos registrados hoy.")
+		details.WriteString("\n\nTodavía no hay movimientos registrados hoy.")
 	}
 
 	u, err := e.user(jid)
@@ -120,47 +123,8 @@ func (e *Engine) historyCard(c *whatsmeow.Client, ev *events.Message, jid string
 		return reply(c, ev, "「❌」 No se pudo cargar tu saldo.")
 	}
 	total := u.Wallet + u.Bank
-	net := income - expense
-	fmt.Fprintf(&details, "\n\n━━━━━━━━━━━━━━━━\nRESUMEN DEL DÍA\nIngresos: %s\nGastos: %s\nBalance: %s\n\nWALLET: %s\nBANCO: %s\nTOTAL DISPONIBLE: %s\n\nSPIDER-MD · HISTORIAL OFICIAL",
-		money(income), money(expense), money(net), money(u.Wallet), money(u.Bank), money(total))
+	fmt.Fprintf(&details, "\n\n━━━━━━━━━━━━━━━━━━━━\n*RESUMEN DEL PEDIDO*\nArtículos: %d\nIngresos: %s\nGastos: %s\nBalance del día: %s\n\n*TOTAL DISPONIBLE*\nWallet: %s\nBanco: %s\nTotal: %s\n\n✓ Historial generado por *SPIDER-MD*",
+		count, money(income), money(expense), money(income-expense), money(u.Wallet), money(u.Bank), money(total))
 
-	orderID := fmt.Sprintf("SPIDER-%s-%s-%d", now.Format("20060102"), strings.TrimPrefix(jidNumber(jid), "+"), now.Unix())
-	title := "SPIDER-MD · Historial diario"
-	seller := ""
-	if c.Store != nil && c.Store.ID != nil {
-		seller = c.Store.ID.ToNonAD().String()
-	}
-	status := waProto.OrderMessage_ACCEPTED
-	surface := waProto.OrderMessage_CATALOG
-	itemCount := count
-	amount1000 := income * 1000
-	currency := "JPY"
-	version := int32(1)
-	message := details.String()
-	card := &waProto.Message{
-		OrderMessage: &waProto.OrderMessage{
-			OrderID:           &orderID,
-			ItemCount:         &itemCount,
-			Status:            &status,
-			Surface:           &surface,
-			Message:           &message,
-			OrderTitle:        &title,
-			SellerJID:         &seller,
-			TotalAmount1000:   &amount1000,
-			TotalCurrencyCode: &currency,
-			MessageVersion:    &version,
-			ContextInfo: &waProto.ContextInfo{
-				StanzaID:    &ev.Info.ID,
-				Participant: strptr(ev.Info.Sender.String()),
-				RemoteJID:   strptr(ev.Info.Chat.String()),
-			},
-		},
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	if _, err := c.SendMessage(ctx, ev.Info.Chat, card); err != nil {
-		fmt.Printf("[ SPIDER-MD / HISTORIAL ] No se pudo enviar la tarjeta de pedido: %v\n", err)
-		return reply(c, ev, "「❌」 WhatsApp no aceptó la tarjeta de historial.\n\n"+details.String())
-	}
-	return true
+	return reply(c, ev, details.String())
 }
