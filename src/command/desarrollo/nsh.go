@@ -20,7 +20,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Fer2809fl/Spider-MD/config"
 	"github.com/Fer2809fl/Spider-MD/src/identity"
 	"go.mau.fi/whatsmeow"
 	waAICommon "go.mau.fi/whatsmeow/proto/waAICommon"
