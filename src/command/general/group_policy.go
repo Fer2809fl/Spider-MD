@@ -26,7 +26,7 @@ type groupProtection struct { Kick, Warn, Del bool }
 func (p groupProtection) enabled() bool { return p.Kick || p.Warn || p.Del }
 
 type groupPolicy struct {
-	AdminOnly, NoPrefix, AntiStatus, WelcomeOn, ByeOn, AutoApprove bool
+	AdminOnly, NoPrefix, AntiStatus, WelcomeOn, ByeOn, AutoApprove, AntiBots bool
 	Prefixes, Blocked, Muted []string
 	Welcome, Bye string
 	Link, WhatsApp, Spam groupProtection
@@ -94,6 +94,7 @@ func init() {
 		{"welcome","Configura bienvenidas.","bienvenida",true,false},
 		{"bye","Configura despedidas.","despedida",true,false},
 		{"autosoli","Acepta solicitudes de ingreso automáticamente.","autoadmitir autoaceptar",true,true},
+		{"antibots","Modera cuentas identificadas como bots por WhatsApp.","anti-bots",true,true},
 	} {
 		s := spec
 		h := func(c *whatsmeow.Client, e *events.Message, _ time.Time) bool { return handlePolicyCommand(c,e,s) }
@@ -155,6 +156,9 @@ func handlePolicyCommand(c *whatsmeow.Client,e *events.Message,s groupCommand) b
 	arg := ""; if len(fields)>0 { arg=strings.ToLower(fields[0]) }
 	var edit func(*groupPolicy)
 	switch s.name {
+	case "antibots":
+		if arg=="" {arg="on"}
+		if enabled,ok:=groupToggle(arg);ok{edit=func(p *groupPolicy){p.AntiBots=enabled}}else if arg!="status"{return reply("Uso: !antibots on|off|status")}
 	case "adminmode","sinprefijo","anti-estado","autosoli":
 		if enabled,ok := groupToggle(arg); ok {
 			edit=func(p *groupPolicy){ switch s.name { case "adminmode": p.AdminOnly=enabled; case "sinprefijo":p.NoPrefix=enabled; case "anti-estado":p.AntiStatus=enabled; case "autosoli":p.AutoApprove=enabled } }
@@ -203,6 +207,7 @@ func handlePolicyCommand(c *whatsmeow.Client,e *events.Message,s groupCommand) b
 	case "sinprefijo":return reply("Sin prefijo: "+groupState(p.NoPrefix))
 	case "anti-estado":return reply("Anti estados: "+groupState(p.AntiStatus))
 	case "autosoli":return reply("Aceptación automática: "+groupState(p.AutoApprove))
+	case "antibots":return reply("Anti bots: "+groupState(p.AntiBots)+" (solo identidades de bot reconocidas por WhatsApp)")
 	case "setprefix":return reply("Prefijos adicionales: "+strings.Join(p.Prefixes," "))
 	case "mute","unmute":return reply("Configuración de silencio guardada.")
 	case "restringir","permitir":return reply("Restringidos: "+strings.Join(p.Blocked,", "))
@@ -250,12 +255,21 @@ func GroupGate(c *whatsmeow.Client,e *events.Message) bool {
 	if whatsappLink.MatchString(text){m=p.WhatsApp}else if externalLink.MatchString(text){m=p.Link}
 	if p.Spam.enabled()&&repeatedGroupMessage(e.Info.Chat.String()+":"+sender,text){m=groupProtection{m.Kick||p.Spam.Kick,m.Warn||p.Spam.Warn,m.Del||p.Spam.Del}}
 	status:=p.AntiStatus&&e.Message.GetGroupStatusMessageV2()!=nil
+	botSignal:=p.AntiBots&&(e.Info.Sender.IsBot()||e.Info.SenderAlt.IsBot())
 	restricted:=known&&(p.AdminOnly||len(p.Blocked)>0)
-	if !muted&&!m.enabled()&&!status&&!restricted{return false}
+	if !muted&&!m.enabled()&&!status&&!restricted&&!botSignal{return false}
 	ctx,cancel:=context.WithTimeout(context.Background(),25*time.Second);defer cancel()
 	info,err:=c.GetGroupInfo(ctx,e.Info.Chat)
 	if err!=nil||info==nil{return restricted||muted}
 	if groupHasAdmin(info,e.Info.Sender,e.Info.SenderAlt){return false}
+	if botSignal {
+		for _, member:=range info.Participants {
+			if groupParticipantMatches(member,e.Info.Sender,e.Info.SenderAlt)&&!groupIsAdmin(member)&&!groupParticipantMatches(member,c.Store.GetJID(),c.Store.GetLID()) {
+				m.Del=true;m.Kick=true
+				break
+			}
+		}
+	}
 	if muted||status||m.enabled(){
 		if groupHasAdmin(info,c.Store.GetJID(),c.Store.GetLID()){
 			if muted||status||m.Del{if _,err:=c.SendMessage(ctx,e.Info.Chat,c.BuildRevoke(e.Info.Chat,e.Info.Sender,e.Info.ID));err!=nil{fmt.Printf("[ SPIDER-MD ] Revocación: %v\n",err)}}
