@@ -65,7 +65,9 @@ func main() {
 		fatal("No se pudo inicializar la economía: %v", err)
 	}
 	for _, name := range economiacmd.CommandNames() {
-		pingcmd.Register(name, "Comando del sistema de economía.", economiacmd.Handle)
+		if handler := economiacmd.HandlerFor(name); handler != nil {
+			pingcmd.Register(name, "Comando del sistema de economía.", handler)
+		}
 	}
 
 	device, err := container.GetFirstDevice(ctx)
