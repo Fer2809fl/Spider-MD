@@ -82,6 +82,18 @@ func Pair(ctx context.Context, client *whatsmeow.Client, jid types.JID) []types.
 	return out
 }
 
+func ResolveSender(ctx context.Context, client *whatsmeow.Client, ev *events.Message) types.JID {
+	if ev == nil {
+		return types.JID{}
+	}
+	sender := Normalize(ev.Info.Sender)
+	alt := Normalize(ev.Info.SenderAlt)
+	if IsLID(sender) && !alt.IsEmpty() && !IsLID(alt) {
+		return alt
+	}
+	return ResolvePN(ctx, client, sender)
+}
+
 func OwnerIDs(ctx context.Context, client *whatsmeow.Client) []types.JID {
 	return Pair(ctx, client, PhoneJID(config.OwnerNumber))
 }
