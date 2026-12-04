@@ -379,4 +379,5 @@ func handleGroupParticipants(ctx context.Context, c *whatsmeow.Client, e *events
 	return reply(strings.Join(notes, "\n"))
 }
 
-// Elaborado por: Lou-Nyx (https://github.com/Lou-Nyx)
+// Elaborado por: Sakura Chan
+// (https://github.com/Lou-Nyx)
