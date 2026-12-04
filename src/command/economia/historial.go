@@ -83,7 +83,7 @@ func (e *Engine) historyCard(c *whatsmeow.Client, ev *events.Message, jid string
 		money(u.Wallet), money(u.Bank), money(total), count, details.String(),
 	)
 
-	orderID := fmt.Sprintf("SPIDER-%s-%s", now.Format("20060102"), strings.TrimPrefix(jidNumber(jid), "+"))
+	orderID := fmt.Sprintf("SPIDER-%s-%s-%d", now.Format("20060102"), strings.TrimPrefix(jidNumber(jid), "+"), now.Unix())
 	title := "SPIDER-MD · Historial diario"
 	seller := ""
 	if c.Store != nil && c.Store.ID != nil {
