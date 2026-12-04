@@ -22,7 +22,7 @@ var rng = rand.New(rand.NewSource(time.Now().UnixNano()))
 type User struct { JID string; Wallet, Bank, XP, Level int64; Bio string }
 
 func CommandNames() []string {
-	return []string{"balance","bal","wallet","dinero","banco","bank","deposit","depositar","withdraw","retirar","pay","transferir","prestamo","préstamo","loan","prestamos","daily","work","trabajar","beg","mendigar","crime","slut","rob","robar","hunt","cazar","mine","minar","pescar","fish","dig","excavar","talar","explorar","allw","workall","slots","coinflip","dice","shop","tienda","buy","comprar","sell","vender","inv","mochila","perfil","top","baltop","achievements","logros","missions","misiones","streak","coleccion","setbio","setedad","setcumple","setfoto","titulos","unlock","unlocks","use","usar","masmorra"}
+	return []string{"balance","bal","wallet","dinero","banco","bank","deposit","depositar","withdraw","retirar","pay","transferir","pt","prestamo","préstamo","loan","prestamos","daily","work","trabajar","beg","mendigar","crime","slut","rob","robar","hunt","cazar","mine","minar","pescar","fish","dig","excavar","talar","explorar","allw","workall","slots","coinflip","dice","shop","tienda","buy","comprar","sell","vender","inv","mochila","perfil","top","baltop","achievements","logros","missions","misiones","streak","coleccion","setbio","setedad","setcumple","setfoto","titulos","unlock","unlocks","use","usar","masmorra"}
 }
 
 func Init(path string) error {
@@ -98,7 +98,7 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 	if strings.ContainsAny(body[:1],"!#./"){body=strings.TrimSpace(body[1:])}
 	f:=strings.Fields(body);if len(f)==0{return false}
 	cmd:=strings.ToLower(f[0]);args:=f[1:];jid:=ev.Info.Sender.ToNonAD().String()
-	aliases:=map[string]string{"bal":"balance","wallet":"balance","dinero":"balance","bank":"banco","depositar":"deposit","retirar":"withdraw","pay":"pay","transferir":"pay","préstamo":"prestamo","loan":"prestamo","prestamos":"prestamo","daily":"daily","work":"work","trabajar":"work","beg":"beg","mendigar":"beg","crime":"crime","slut":"slut","robar":"rob","rob":"rob","hunt":"hunt","cazar":"hunt","mine":"minar","minar":"minar","pescar":"pescar","fish":"pescar","dig":"dig","excavar":"dig","talar":"talar","explorar":"explorar","allw":"allw","workall":"allw","slots":"slots","coinflip":"coinflip","dice":"dice","shop":"shop","tienda":"shop","buy":"buy","comprar":"buy","sell":"sell","vender":"sell","inv":"mochila","mochila":"mochila","perfil":"perfil","top":"top","baltop":"baltop","achievements":"achievements","logros":"achievements","missions":"missions","misiones":"missions","streak":"streak","coleccion":"coleccion","setbio":"setbio","setedad":"setedad","setcumple":"setcumple","setfoto":"setfoto","titulos":"titulos","unlock":"unlocks","unlocks":"unlocks","use":"use","usar":"use","masmorra":"masmorra"}
+	aliases:=map[string]string{"bal":"balance","wallet":"balance","dinero":"balance","bank":"banco","depositar":"deposit","retirar":"withdraw","pay":"pay","transferir":"pay","pt":"pt","préstamo":"prestamo","loan":"prestamo","prestamos":"prestamo","daily":"daily","work":"work","trabajar":"work","beg":"beg","mendigar":"beg","crime":"crime","slut":"slut","robar":"rob","rob":"rob","hunt":"hunt","cazar":"hunt","mine":"minar","minar":"minar","pescar":"pescar","fish":"pescar","dig":"dig","excavar":"dig","talar":"talar","explorar":"explorar","allw":"allw","workall":"allw","slots":"slots","coinflip":"coinflip","dice":"dice","shop":"shop","tienda":"shop","buy":"buy","comprar":"buy","sell":"sell","vender":"sell","inv":"mochila","mochila":"mochila","perfil":"perfil","top":"top","baltop":"baltop","achievements":"achievements","logros":"achievements","missions":"missions","misiones":"missions","streak":"streak","coleccion":"coleccion","setbio":"setbio","setedad":"setedad","setcumple":"setcumple","setfoto":"setfoto","titulos":"titulos","unlock":"unlocks","unlocks":"unlocks","use":"use","usar":"use","masmorra":"masmorra"}
 	if forced != "" { cmd = forced } else if v,ok:=aliases[cmd];ok{cmd=v}else{return false}
 	u,err:=engine.user(jid);if err!=nil{return reply(c,ev,"「❌」 No pude cargar tu perfil económico.")}
 	switch cmd {
@@ -129,6 +129,8 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 		if er==nil{_,er=tx.Exec(`INSERT INTO economy_ledger(from_jid,to_jid,amount,kind,created_at) VALUES(?,?,?,'transfer',?)`,jid,to,amount,time.Now().Unix())}
 		if er!=nil{tx.Rollback();return reply(c,ev,"「❌」 Transferencia cancelada. "+er.Error())};if er=tx.Commit();er!=nil{return reply(c,ev,"No se pudo confirmar el pago.")}
 		return reply(c,ev,fmt.Sprintf("╭─「 %s 」\n│ +%s\n│\n│ ✓ Pago realizado\n│ Enviado a +%s\n│\n│ Saldo restante: %s\n╰────────────────────",jidNumber(jid),money(amount),target,money(u.Wallet-amount)))
+	case "pt":
+		return engine.paymentPreview(c, ev, args)
 	case "prestamo":
 		return engine.loan(c,ev,jid,u,args)
 	case "daily","work","beg","crime","slut","rob","hunt","minar","pescar","dig","talar","explorar","allw":
@@ -155,6 +157,52 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 	return false
 }
 func jidNumber(j string)string{p:=strings.Split(j,"@")[0];return p}
+
+func (e *Engine) paymentPreview(c *whatsmeow.Client, ev *events.Message, args []string) bool {
+	if len(args) == 0 {
+		return reply(c, ev, "Uso: .pt <cantidad> @usuario\nTambién puedes responder al mensaje de la persona.")
+	}
+	target := ""
+	if extended := ev.Message.GetExtendedTextMessage(); extended != nil {
+		if info := extended.GetContextInfo(); info != nil {
+			mentions := info.GetMentionedJID()
+			if len(mentions) > 0 {
+				target = mentions[0]
+			} else if participant := strings.TrimSpace(info.GetParticipant()); participant != "" {
+				target = participant
+			}
+		}
+	}
+	if target == "" {
+		return reply(c, ev, "Menciona a la persona con @ o responde a uno de sus mensajes.\nUso: .pt <cantidad> @usuario")
+	}
+	target = strings.TrimSpace(target)
+	target = strings.TrimSuffix(target, "@lid")
+	if !strings.Contains(target, "@") {
+		target = strings.TrimPrefix(target, "+") + "@s.whatsapp.net"
+	}
+	amount := strings.TrimSpace(args[0])
+	if amount == "" || len(amount) > 24 {
+		return reply(c, ev, "Cantidad inválida. Ejemplo: .pt 3,34 @usuario")
+	}
+	for _, r := range amount {
+		if (r < '0' || r > '9') && r != ',' && r != '.' {
+			return reply(c, ev, "Cantidad inválida. Ejemplo: .pt 3,34 @usuario")
+		}
+	}
+	name := strings.TrimSpace(ev.Info.PushName)
+	if name == "" {
+		name = "SPIDER-MD"
+	}
+	phone := jidNumber(ev.Info.Sender.ToNonAD().String())
+	targetNumber := jidNumber(target)
+	if strings.TrimSpace(targetNumber) == "" {
+		return reply(c, ev, "No pude identificar al destinatario.")
+	}
+	amount = strings.ReplaceAll(amount, ".", ",")
+	message := fmt.Sprintf("~ %s                         +%s\n\n\n                 %s US$\n\n\n💵   Solicitud enviada a +%s\n\n                                      SPIDER-MD", name, phone, amount, targetNumber)
+	return reply(c, ev, message)
+}
 func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u User, args []string) bool {
 	if len(args) >= 2 && !strings.EqualFold(args[0], "estado") && !strings.EqualFold(args[0], "pagar") && !strings.EqualFold(args[0], "pay") {
 		target := ""
