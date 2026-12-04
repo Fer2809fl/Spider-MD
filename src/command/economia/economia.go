@@ -96,7 +96,7 @@ func Handle(c *whatsmeow.Client,ev *events.Message,at time.Time) bool {
 	if strings.ContainsAny(body[:1],"!#./"){body=strings.TrimSpace(body[1:])}
 	f:=strings.Fields(body);if len(f)==0{return false}
 	cmd:=strings.ToLower(f[0]);args:=f[1:];jid:=ev.Info.Sender.ToNonAD().String()
-	aliases:=map[string]string{"bal":"balance","wallet":"balance","dinero":"balance","bank":"banco","depositar":"deposit","retirar":"withdraw","pay":"pay","transferir":"pay","préstamo":"prestamo","loan":"prestamo","prestamos":"prestamo","daily":"daily","work":"work","trabajar":"work","beg":"beg","mendigar":"beg","crime":"crime","robar":"rob","rob":"rob","hunt":"hunt","cazar":"hunt","mine":"minar","minar":"minar","pescar":"pescar","fish":"pescar","dig":"dig","excavar":"dig","talar":"talar","explorar":"explorar","allw":"allw","workall":"allw","slots":"slots","coinflip":"coinflip","dice":"dice","shop":"shop","tienda":"shop","buy":"buy","comprar":"buy","sell":"sell","vender":"sell","inv":"mochila","mochila":"mochila","perfil":"perfil","top":"top","baltop":"baltop","achievements":"achievements","logros":"achievements","missions":"missions","misiones":"missions","streak":"streak","coleccion":"coleccion","setbio":"setbio","setedad":"setedad","setcumple":"setcumple","setfoto":"setfoto","titulos":"titulos","unlock":"unlocks","unlocks":"unlocks","use":"use","usar":"use","masmorra":"masmorra"}
+	aliases:=map[string]string{"bal":"balance","wallet":"balance","dinero":"balance","bank":"banco","depositar":"deposit","retirar":"withdraw","pay":"pay","transferir":"pay","préstamo":"prestamo","loan":"prestamo","prestamos":"prestamo","daily":"daily","work":"work","trabajar":"work","beg":"beg","mendigar":"beg","crime":"crime","slut":"slut","robar":"rob","rob":"rob","hunt":"hunt","cazar":"hunt","mine":"minar","minar":"minar","pescar":"pescar","fish":"pescar","dig":"dig","excavar":"dig","talar":"talar","explorar":"explorar","allw":"allw","workall":"allw","slots":"slots","coinflip":"coinflip","dice":"dice","shop":"shop","tienda":"shop","buy":"buy","comprar":"buy","sell":"sell","vender":"sell","inv":"mochila","mochila":"mochila","perfil":"perfil","top":"top","baltop":"baltop","achievements":"achievements","logros":"achievements","missions":"missions","misiones":"missions","streak":"streak","coleccion":"coleccion","setbio":"setbio","setedad":"setedad","setcumple":"setcumple","setfoto":"setfoto","titulos":"titulos","unlock":"unlocks","unlocks":"unlocks","use":"use","usar":"use","masmorra":"masmorra"}
 	if v,ok:=aliases[cmd];ok{cmd=v}else{return false}
 	u,err:=engine.user(jid);if err!=nil{return reply(c,ev,"「❌」 No pude cargar tu perfil económico.")}
 	switch cmd {
@@ -129,7 +129,7 @@ func Handle(c *whatsmeow.Client,ev *events.Message,at time.Time) bool {
 		return reply(c,ev,fmt.Sprintf("╭─「 %s 」\n│ +%s\n│\n│ ✓ Pago realizado\n│ Enviado a +%s\n│\n│ Saldo restante: %s\n╰────────────────────",jidNumber(jid),money(amount),target,money(u.Wallet-amount)))
 	case "prestamo":
 		return engine.loan(c,ev,jid,u,args)
-	case "daily","work","beg","crime","rob","hunt","minar","pescar","dig","talar","explorar","allw":
+	case "daily","work","beg","crime","slut","rob","hunt","minar","pescar","dig","talar","explorar","allw":
 		return engine.earn(c,ev,jid,cmd)
 	case "slots","coinflip","dice":
 		return engine.game(c,ev,jid,u,cmd,args)
@@ -164,13 +164,13 @@ func (e *Engine) loan(c *whatsmeow.Client,ev *events.Message,jid string,u User,a
 }
 func min64(a,b int64)int64{if a<b{return a};return b}
 func (e *Engine) earn(c *whatsmeow.Client,ev *events.Message,jid,cmd string)bool{
-	cds:=map[string]time.Duration{"daily":24*time.Hour,"work":time.Hour,"beg":2*time.Minute,"crime":30*time.Minute,"rob":20*time.Minute,"hunt":10*time.Minute,"minar":6*time.Minute,"pescar":6*time.Minute,"dig":8*time.Minute,"talar":25*time.Minute,"explorar":35*time.Minute,"allw":time.Hour}
+	cds:=map[string]time.Duration{"daily":24*time.Hour,"work":time.Hour,"beg":2*time.Minute,"crime":30*time.Minute,"slut":45*time.Minute,"rob":20*time.Minute,"hunt":10*time.Minute,"minar":6*time.Minute,"pescar":6*time.Minute,"dig":8*time.Minute,"talar":25*time.Minute,"explorar":35*time.Minute,"allw":time.Hour}
 	cd:=cds[cmd];blocked,left,err:=e.cooldown(jid,cmd,cd);if err!=nil{return reply(c,ev,"Error al consultar cooldown.")};if blocked{return reply(c,ev,"「⏳」 Vuelve en "+left.Round(time.Second).String()+".")}
-	rewards:=map[string][2]int64{"daily":{500,1200},"work":{250,800},"beg":{10,180},"crime":{300,1200},"rob":{100,900},"hunt":{80,450},"minar":{90,500},"pescar":{60,350},"dig":{50,400},"talar":{80,420},"explorar":{120,700},"allw":{900,2500}}
+	rewards:=map[string][2]int64{"daily":{500,1200},"work":{250,800},"beg":{10,180},"crime":{300,1200},"slut":{100,700},"rob":{100,900},"hunt":{80,450},"minar":{90,500},"pescar":{60,350},"dig":{50,400},"talar":{80,420},"explorar":{120,700},"allw":{900,2500}}
 	r:=rewards[cmd];gain:=r[0]+rng.Int63n(r[1]-r[0]+1);xp:=int64(20+rng.Intn(80))
 	if cmd=="crime"||cmd=="rob"{if rng.Intn(100)<42{u,_:=e.user(jid);loss:=min64(u.Wallet,int64(50+rng.Intn(250)));gain=-loss}}
 	if err=e.change(jid,gain,0,xp);err!=nil{return reply(c,ev,"No se pudo guardar la recompensa.")};_ = e.setCooldown(jid,cmd)
-	word:=map[string]string{"daily":"RECOMPENSA DIARIA","work":"TRABAJO","beg":"MENDIGAR","crime":"CRIMEN","rob":"ROBO","hunt":"CAZA","minar":"MINERÍA","pescar":"PESCA","dig":"EXCAVACIÓN","talar":"TALA","explorar":"EXPLORACIÓN","allw":"ALL WORK"}[cmd]
+	word:=map[string]string{"daily":"RECOMPENSA DIARIA","work":"TRABAJO","beg":"MENDIGAR","crime":"CRIMEN","slut":"SLUT","rob":"ROBO","hunt":"CAZA","minar":"MINERÍA","pescar":"PESCA","dig":"EXCAVACIÓN","talar":"TALA","explorar":"EXPLORACIÓN","allw":"ALL WORK"}[cmd]
 	return reply(c,ev,fmt.Sprintf("「💰」 *%s*\n\n➥ Resultado: %s\n✨ Experiencia: +%s XP\n💵 Wallet: %s",word,money(gain),commas(xp),money(mustWallet(e,jid))))
 }
 func mustWallet(e *Engine,j string)int64{u,_:=e.user(j);return u.Wallet}
