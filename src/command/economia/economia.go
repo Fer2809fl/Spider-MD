@@ -87,7 +87,9 @@ func strptr(s string)*string{return &s}
 func (e *Engine) ledger(from,to string,amount int64,kind,note string) error {
 	_,err:=e.db.Exec(`INSERT INTO economy_ledger(from_jid,to_jid,amount,kind,note,created_at) VALUES(?,?,?,?,?,?)`,from,to,amount,kind,note,time.Now().Unix());return err
 }
-func Handle(c *whatsmeow.Client,ev *events.Message,at time.Time) bool {
+func Handle(c *whatsmeow.Client,ev *events.Message,at time.Time) bool { return handleCommand(c, ev, at, "") }
+
+func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced string) bool {
 	if engine==nil||ev==nil||ev.Message==nil||ev.Info.IsFromMe{return false}
 	body:=strings.TrimSpace(ev.Message.GetConversation())
 	if body==""&&ev.Message.GetExtendedTextMessage()!=nil{body=strings.TrimSpace(ev.Message.GetExtendedTextMessage().GetText())}
@@ -97,7 +99,7 @@ func Handle(c *whatsmeow.Client,ev *events.Message,at time.Time) bool {
 	f:=strings.Fields(body);if len(f)==0{return false}
 	cmd:=strings.ToLower(f[0]);args:=f[1:];jid:=ev.Info.Sender.ToNonAD().String()
 	aliases:=map[string]string{"bal":"balance","wallet":"balance","dinero":"balance","bank":"banco","depositar":"deposit","retirar":"withdraw","pay":"pay","transferir":"pay","préstamo":"prestamo","loan":"prestamo","prestamos":"prestamo","daily":"daily","work":"work","trabajar":"work","beg":"beg","mendigar":"beg","crime":"crime","slut":"slut","robar":"rob","rob":"rob","hunt":"hunt","cazar":"hunt","mine":"minar","minar":"minar","pescar":"pescar","fish":"pescar","dig":"dig","excavar":"dig","talar":"talar","explorar":"explorar","allw":"allw","workall":"allw","slots":"slots","coinflip":"coinflip","dice":"dice","shop":"shop","tienda":"shop","buy":"buy","comprar":"buy","sell":"sell","vender":"sell","inv":"mochila","mochila":"mochila","perfil":"perfil","top":"top","baltop":"baltop","achievements":"achievements","logros":"achievements","missions":"missions","misiones":"missions","streak":"streak","coleccion":"coleccion","setbio":"setbio","setedad":"setedad","setcumple":"setcumple","setfoto":"setfoto","titulos":"titulos","unlock":"unlocks","unlocks":"unlocks","use":"use","usar":"use","masmorra":"masmorra"}
-	if v,ok:=aliases[cmd];ok{cmd=v}else{return false}
+	if forced != "" { cmd = forced } else if v,ok:=aliases[cmd];ok{cmd=v}else{return false}
 	u,err:=engine.user(jid);if err!=nil{return reply(c,ev,"「❌」 No pude cargar tu perfil económico.")}
 	switch cmd {
 	case "balance":
