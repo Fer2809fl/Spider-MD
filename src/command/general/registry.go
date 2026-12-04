@@ -5,6 +5,7 @@ import "sync"
 type CommandInfo struct {
 	Name        string
 	Description string
+	Category    string
 }
 
 var (
@@ -12,9 +13,9 @@ var (
 	commandInfo   = map[string]CommandInfo{}
 )
 
-func registerCommandInfo(name string, description string) {
+func registerCommandInfo(name, description, category string) {
 	commandInfoMu.Lock()
-	commandInfo[name] = CommandInfo{Name: name, Description: description}
+	commandInfo[name] = CommandInfo{Name: name, Description: description, Category: category}
 	commandInfoMu.Unlock()
 }
 
