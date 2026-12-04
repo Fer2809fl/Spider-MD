@@ -24,6 +24,8 @@ func HandlerFor(name string) CommandHandler {
 		return HandleTransferir
 	case "pt":
 		return HandlePt
+	case "historial":
+		return HandleHistorial
 	case "prestamo", "préstamo", "loan", "prestamos":
 		return HandlePrestamo
 	case "daily":
