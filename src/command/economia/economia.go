@@ -156,6 +156,73 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 }
 func jidNumber(j string)string{p:=strings.Split(j,"@")[0];return p}
 func (e *Engine) loan(c *whatsmeow.Client, ev *events.Message, jid string, u User, args []string) bool {
+	if len(args) >= 2 && !strings.EqualFold(args[0], "estado") && !strings.EqualFold(args[0], "pagar") && !strings.EqualFold(args[0], "pay") {
+		target := ""
+		if extended := ev.Message.GetExtendedTextMessage(); extended != nil {
+			if info := extended.GetContextInfo(); info != nil {
+				mentions := info.GetMentionedJID()
+				if len(mentions) > 0 {
+					target = mentions[0]
+				} else if participant := strings.TrimSpace(info.GetParticipant()); participant != "" {
+					target = participant
+				}
+			}
+		}
+		if target == "" {
+			return reply(c, ev, "Para prestar dinero, menciona a la persona con @ o responde a uno de sus mensajes.\nUso: .prestamo <cantidad> <días>")
+		}
+		target = strings.TrimSpace(target)
+		if !strings.Contains(target, "@") {
+			target = strings.TrimPrefix(target, "+") + "@s.whatsapp.net"
+		}
+		target = strings.TrimSuffix(target, "@lid")
+		if target == jid {
+			return reply(c, ev, "No puedes prestarte dinero a ti mismo.")
+		}
+		amount, ok := parseAmount(args[0], 2000000)
+		if !ok || amount < 100 || amount > 2000000 {
+			return reply(c, ev, "Cantidad inválida. El límite por préstamo es 2,000,000 ¥.")
+		}
+		days, err := strconv.Atoi(args[1])
+		if err != nil || days < 1 || days > 365 {
+			return reply(c, ev, "Indica un plazo válido de 1 a 365 días. Ejemplo: .prestamo 5000 7")
+		}
+		if err := e.ensure(target); err != nil {
+			return reply(c, ev, "No se pudo preparar la cuenta del destinatario.")
+		}
+		var active int
+		if err := e.db.QueryRow(`SELECT COUNT(*) FROM economy_loans WHERE borrower=? AND status='active'`, target).Scan(&active); err != nil {
+			return reply(c, ev, "No se pudo verificar si el destinatario tiene un préstamo activo.")
+		}
+		if active > 0 {
+			return reply(c, ev, "Esa persona ya tiene un préstamo activo.")
+		}
+		total := amount + amount/10
+		tx, err := e.db.Begin()
+		if err != nil {
+			return reply(c, ev, "No se pudo iniciar el préstamo.")
+		}
+		now := time.Now()
+		_, err = tx.Exec(`UPDATE economy_users SET wallet=wallet+?,updated_at=? WHERE jid=?`, amount, now.Unix(), target)
+		if err == nil {
+			_, err = tx.Exec(`INSERT INTO economy_loans(borrower,lender,principal,total,due_at,created_at) VALUES(?,?,?,?,?,?)`,
+				target, "SPIDER-MD", amount, total, now.Add(time.Duration(days)*24*time.Hour).Unix(), now.Unix())
+		}
+		if err == nil {
+			_, err = tx.Exec(`INSERT INTO economy_ledger(from_jid,to_jid,amount,kind,note,created_at) VALUES(?,?,?,?,?,?)`,
+				"SPIDER-MD", target, amount, "loan", "Préstamo de Spider-MD", now.Unix())
+		}
+		if err != nil {
+			_ = tx.Rollback()
+			return reply(c, ev, "No se pudo registrar el préstamo.")
+		}
+		if err = tx.Commit(); err != nil {
+			return reply(c, ev, "No se pudo confirmar el préstamo.")
+		}
+		number := jidNumber(target)
+		message := fmt.Sprintf("「🕷️」 *SPIDER-MD · PRÉSTAMO*\n\n💵 Valor: %s\n👤 Préstamo a: +%s\n📅 Plazo: %d días\n\n「✅」 Préstamo confirmado.", money(amount), number, days)
+		return reply(c, ev, message)
+	}
 	if len(args) == 0 || strings.EqualFold(args[0], "estado") {
 		var total, paid, due int64
 		err := e.db.QueryRow(`SELECT total, paid, due_at FROM economy_loans WHERE borrower=? AND status='active'`, jid).Scan(&total, &paid, &due)
