@@ -77,6 +77,7 @@ func main() {
 	desarrollocmd.RegisterCommands(func(name, description, category string, handler func(*whatsmeow.Client, *events.Message, time.Time) bool) {
 		pingcmd.RegisterWithCategory(name, description, category, pingcmd.CommandHandler(handler))
 	})
+	desarrollocmd.SetUnregister(pingcmd.Unregister)
 
 	device, err := container.GetFirstDevice(ctx)
 	if err != nil {
