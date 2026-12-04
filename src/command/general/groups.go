@@ -50,6 +50,7 @@ func init() {
 		registerCommandInfo(s.name, s.description, "Grupos")
 		for _, alias := range strings.Fields(s.aliases) {
 			commandHandlers[alias] = handler
+			groupAliases[alias] = s.name
 		}
 	}
 }
@@ -176,10 +177,10 @@ func groupTargets(e *events.Message, args string, onlyNumbers bool) []types.JID 
 
 func handleGroupCommand(c *whatsmeow.Client, e *events.Message, spec groupCommand) bool {
 	body := groupBody(e)
-	if body == "" || !strings.ContainsRune("!#./", rune(body[0])) {
-		// Sensitive group actions must be explicitly prefixed.
-		return false
-	}
+	p, err := policyGet(e.Info.Chat.String())
+	if err != nil { return true }
+	_, args, explicit := groupParse(body, p)
+	if !explicit && spec.admin { return groupReply(c,e,"Usa un prefijo para ejecutar este comando.",nil,true) }
 	reply := func(text string) bool { return groupReply(c, e, text, nil, true) }
 	if !e.Info.IsGroup || e.Info.Chat.Server != types.GroupServer {
 		return reply("Este comando solo funciona en grupos.")
@@ -198,7 +199,6 @@ func handleGroupCommand(c *whatsmeow.Client, e *events.Message, spec groupComman
 	if spec.botAdmin && !botAdmin {
 		return reply("Spider-MD necesita ser administrador del grupo.")
 	}
-	args := groupArgs(body)
 	chat := e.Info.Chat
 	var actionErr error
 	switch spec.name {
