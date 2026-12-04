@@ -159,31 +159,6 @@ func handleCommand(c *whatsmeow.Client,ev *events.Message,at time.Time, forced s
 }
 func jidNumber(j string)string{p:=strings.Split(j,"@")[0];return p}
 
-func (e *Engine) paymentPreview(c *whatsmeow.Client, ev *events.Message) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-
-	currency := "USD"
-	amount := uint64(3340)
-	requestFrom := "0@s.whatsapp.net"
-	note := "SPIDER-MD · DEMOSTRACIÓN DE JUEGO · SIN VALOR REAL"
-	msg := &waProto.Message{
-		RequestPaymentMessage: &waProto.RequestPaymentMessage{
-			CurrencyCodeIso4217: &currency,
-			Amount1000:          &amount,
-			RequestFrom:         &requestFrom,
-			NoteMessage: &waProto.Message{
-				Conversation: &note,
-			},
-		},
-	}
-	if _, err := c.SendMessage(ctx, ev.Info.Chat, msg); err != nil {
-		fmt.Printf("[ ECONOMIA ] No se pudo enviar la tarjeta nativa de pago: %v\\n", err)
-		return false
-	}
-	return true
-}
-
 
 func min64(a,b int64)int64{if a<b{return a};return b}
 func (e *Engine) earn(c *whatsmeow.Client,ev *events.Message,jid,cmd string)bool{
